@@ -1,0 +1,266 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login &amp; Keamanan Sesi — Azrya Batik</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-forest': '#042F2E',
+        'on-deep-forest': '#FFFFFF',
+        'deep-emerald': '#064E3B',
+        'on-deep-emerald': '#FFFFFF',
+        'sogan-gold': '#D97706',
+        'on-sogan-gold': '#2F1500',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#4D2600',
+        'success': '#16A34A',
+        'on-success': '#002109',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#003914',
+        'light-primary': '#047857',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8F4EB',
+        'light-on-primary-container': '#002115',
+        'light-secondary': '#0F766E',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#F8FAFC',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#CBD5E1',
+        'light-outline-variant': '#E2E8F0',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#690005',
+        'dark-primary': '#5FBC97',
+        'dark-on-primary': '#002115',
+        'dark-primary-container': '#00513A',
+        'dark-on-primary-container': '#BDFFDF',
+        'dark-secondary': '#7BD8B1',
+        'dark-on-secondary': '#003827',
+        'dark-surface': '#0F172A',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-low': '#131B2E',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#475569',
+        'dark-outline-variant': '#334155',
+        'dark-error': '#FF897D',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700;800&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Brand Panel (Deep Forest Emerald for crisp white logo contrast) -->
+    <aside class="lg:col-span-5 bg-deep-forest text-on-deep-forest p-8 lg:p-12 flex flex-col justify-between gap-8">
+      <div class="flex flex-col gap-6">
+        <div class="inline-flex items-center gap-4">
+          <div class="w-20 h-20 rounded-lg bg-deep-forest border border-deep-emerald overflow-hidden shrink-0 flex items-center justify-center p-1">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC2KXTYNTMRGY5KoXgs53a_A04waubMaAZfAOVPngr_07bfCTqva2Rb-f36m0fmB_GEG5EuJfm2JOhcYL5G2c26TNY4ay9eFMCU36eVyCOIbjgVuItzcG-rKrC511JWJyV7TH-MiV2wMKE5UnSoTaYR0MYEF0_MKVDdVzLmSE__xQWwmSSODh_js5kbf5kEm-8SK2D6A5bSLUBmH8Sd4arZQxjeMpFCvTi-_fshM14qj3Cg" alt="Logo Azrya Batik" class="w-full h-full object-contain rounded-md">
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="font-headline text-title-lg text-on-deep-forest tracking-wide">AZRYA BATIK</span>
+            <span class="font-body text-body-sm text-light-outline">Keuangan &amp; HPP MVP</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3 max-w-md pt-4">
+          <span class="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-deep-emerald text-on-deep-emerald font-label text-label-sm">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">verified</span>
+            Asah 2026 • A26-CS087 (WastraTech Dynamics)
+          </span>
+          <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-on-deep-forest text-balance">
+            Manajemen Keuangan, HPP &amp; Stok Batik Tulis
+          </h1>
+          <p class="font-body text-body-md text-light-outline text-pretty">
+            Digitalisasi arus kas UMKM, pemindaian nota belanja berbasis OCR, kalkulasi HPP dinamis, serta rekomendasi stok Kain Mori dan Lilin Malam.
+          </p>
+        </div>
+      </div>
+
+      <div class="rounded-md bg-deep-emerald p-4 border border-light-secondary flex flex-col gap-2">
+        <div class="flex items-center gap-2 text-on-deep-emerald">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shield_lock</span>
+          <span class="font-label text-label-sm">Zero Sensitive Data &amp; Privasi UMKM</span>
+        </div>
+        <p class="font-body text-body-sm text-light-outline">
+          Sistem tidak menyimpan PIN/password perbankan, nomor rekening sensitif, atau PII pelanggan. Sesi diamankan melalui token terenkripsi dan validasi Joi.
+        </p>
+      </div>
+    </aside>
+
+    <!-- Sign-in Form Panel -->
+    <main class="lg:col-span-7 flex items-center justify-center p-6 sm:p-12">
+      <div class="w-full max-w-md bg-light-surface-container border border-light-outline-variant rounded-md p-6 sm:p-8 flex flex-col gap-6">
+        <header class="flex flex-col gap-1.5">
+          <h2 class="font-headline text-headline-md text-light-on-surface">Masuk ke Sistem Azrya Batik</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant">
+            Pilih peran akses Anda untuk membuka dasbor keuangan atau kasir POS.
+          </p>
+        </header>
+
+        <!-- Role Selector (Pemilik vs Admin/Kasir) -->
+        <div class="grid grid-cols-2 gap-2 p-1 rounded bg-light-surface-container-low border border-light-outline-variant" role="tablist" aria-label="Pilih Peran">
+          <button type="button" id="role-owner" onclick="selectRole(&#39;owner&#39;)" class="rounded py-2 px-3 bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">workspace_premium</span>
+            <span>Pemilik</span>
+          </button>
+          <button type="button" id="role-cashier" onclick="selectRole(&#39;cashier&#39;)" class="rounded py-2 px-3 text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">storefront</span>
+            <span>Admin / Kasir</span>
+          </button>
+        </div>
+
+        <!-- RBAC Permission Hint -->
+        <div id="role-hint" class="rounded bg-light-primary-container text-light-on-primary-container px-3.5 py-2.5 flex items-start gap-2.5">
+          <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0" aria-hidden="true">info</span>
+          <p class="font-body text-body-sm">
+            <strong>Akses Pemilik:</strong> Penuh ke Dashboard AI, Forecasting, Kalkulator HPP, Master Bahan, dan Persetujuan OCR.
+          </p>
+        </div>
+
+        <form onsubmit="handleLogin(event)" class="flex flex-col gap-4">
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Email Terdaftar</span>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">mail</span>
+              <input id="email-input" type="email" value="pemilik@azryabatik.id" required class="w-full rounded border border-light-outline bg-light-surface-container pl-9 pr-3 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </div>
+          </label>
+
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-1.5">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Kata Sandi</span>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">lock</span>
+              <input id="password-input" type="password" value="••••••••••••" required class="w-full rounded border border-light-outline bg-light-surface-container pl-9 pr-10 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </div>
+          </label>
+
+          <!-- Indonesian Error State Preview (UNAUTHORIZED / Expired Token) -->
+          <div id="login-error-box" class="hidden rounded bg-light-error-container text-light-on-error-container p-3 flex items-start gap-2.5" role="alert">
+            <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0" aria-hidden="true">error</span>
+            <div class="flex flex-col gap-1">
+              <span class="font-label text-label-sm">Email atau kata sandi tidak sesuai (UNAUTHORIZED)</span>
+              <span class="font-body text-body-sm">Periksa kembali email Anda atau hubungi Pemilik untuk reset sesi token yang kedaluwarsa.</span>
+            </div>
+          </div>
+
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded bg-light-primary text-light-on-primary px-4 py-2.5 transition-colors duration-state-change hover:bg-deep-emerald mt-1">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">login</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Masuk ke Workspace</span>
+          </button>
+        </form>
+
+        <div class="pt-4 border-t border-light-outline-variant flex items-center justify-between gap-2">
+          <button type="button" onclick="toggleErrorPreview()" class="font-label text-label-sm text-light-on-surface-variant hover:text-light-primary underline">
+            Simulasikan Error Sesi (UNAUTHORIZED)
+          </button>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant">Joi + JWT • Supabase</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function selectRole(role) {
+      const ownerBtn = document.getElementById('role-owner');
+      const cashierBtn = document.getElementById('role-cashier');
+      const emailInput = document.getElementById('email-input');
+      const hint = document.getElementById('role-hint');
+
+      if (role === 'owner') {
+        ownerBtn.className = 'rounded py-2 px-3 bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change flex items-center justify-center gap-1.5';
+        cashierBtn.className = 'rounded py-2 px-3 text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change flex items-center justify-center gap-1.5';
+        emailInput.value = 'pemilik@azryabatik.id';
+        hint.innerHTML = '<span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0" aria-hidden="true">info</span><p class="font-body text-body-sm"><strong>Akses Pemilik:</strong> Penuh ke Dashboard AI, Forecasting, Kalkulator HPP, Master Bahan, dan Persetujuan OCR.</p>';
+      } else {
+        cashierBtn.className = 'rounded py-2 px-3 bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change flex items-center justify-center gap-1.5';
+        ownerBtn.className = 'rounded py-2 px-3 text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm transition-colors duration-state-change flex items-center justify-center gap-1.5';
+        emailInput.value = 'kasir.galeri@azryabatik.id';
+        hint.innerHTML = '<span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0" aria-hidden="true">info</span><p class="font-body text-body-sm"><strong>Akses Admin/Kasir:</strong> Fokus pada POS Penjualan Bergambar, Scan Nota OCR, dan cek stok bahan baku.</p>';
+      }
+    }
+
+    function toggleErrorPreview() {
+      const box = document.getElementById('login-error-box');
+      box.classList.toggle('hidden');
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      document.getElementById('login-error-box').classList.add('hidden');
+    }
+  </script>
+
+
+</body></html>

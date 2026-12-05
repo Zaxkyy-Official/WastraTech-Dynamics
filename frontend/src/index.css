@@ -1,0 +1,292 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 2px solid #047857;
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible {
+    outline: 2px solid #5FBC97;
+    outline-offset: 2px;
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-scroll-track {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(19, 78, 74, 0.35) transparent;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+.catalog-scroll-track::-webkit-scrollbar {
+  height: 7px;
+}
+
+.catalog-scroll-track::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.catalog-scroll-track::-webkit-scrollbar-thumb {
+  background-color: rgba(19, 78, 74, 0.3);
+  border-radius: 9999px;
+}
+
+.catalog-scroll-track::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(19, 78, 74, 0.55);
+}
+
+.dark .catalog-scroll-track {
+  scrollbar-color: rgba(95, 188, 151, 0.35) transparent;
+}
+
+.dark .catalog-scroll-track::-webkit-scrollbar-thumb {
+  background-color: rgba(95, 188, 151, 0.3);
+}
+
+.cart-scroll-track {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(19, 78, 74, 0.32) transparent;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cart-scroll-track::-webkit-scrollbar {
+  width: 6px;
+}
+
+.cart-scroll-track::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cart-scroll-track::-webkit-scrollbar-thumb {
+  background-color: rgba(19, 78, 74, 0.28);
+  border-radius: 9999px;
+}
+
+.cart-scroll-track::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(19, 78, 74, 0.5);
+}
+
+.dark .cart-scroll-track {
+  scrollbar-color: rgba(95, 188, 151, 0.35) transparent;
+}
+
+.dark .cart-scroll-track::-webkit-scrollbar-thumb {
+  background-color: rgba(95, 188, 151, 0.3);
+}
+
+@keyframes azryaPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes azryaTabEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes azryaBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes azryaModalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes azryaToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes azryaShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-page-enter {
+  animation: azryaPageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tab-panel {
+  animation: azryaTabEnter 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-backdrop {
+  animation: azryaBackdropEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-panel {
+  box-shadow: 0 12px 32px rgba(20, 25, 24, 0.14);
+  animation: azryaModalEnter 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dark .modal-panel {
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.animate-toast-enter {
+  animation: azryaToastEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(20, 25, 24, 0.04) 0%,
+    rgba(20, 25, 24, 0.09) 50%,
+    rgba(20, 25, 24, 0.04) 100%
+  );
+  background-size: 200% 100%;
+  animation: azryaShimmer 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.dark .skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(242, 239, 233, 0.04) 0%,
+    rgba(242, 239, 233, 0.09) 50%,
+    rgba(242, 239, 233, 0.04) 100%
+  );
+}
+
+.ledger-card {
+  box-shadow: 0 1px 2px rgba(20, 25, 24, 0.04);
+  transition:
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .ledger-card {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+}
+
+.receipt-paper-80mm {
+  max-width: 340px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.receipt-paper-a4 {
+  max-width: 680px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #azrya-printable-receipt,
+  #azrya-printable-receipt * {
+    visibility: visible !important;
+  }
+
+  #azrya-printable-receipt {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 12px !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  #azrya-printable-receipt.receipt-paper-80mm {
+    max-width: 80mm !important;
+    padding: 6px !important;
+  }
+
+  #azrya-printable-receipt.receipt-paper-a4 {
+    max-width: 190mm !important;
+    padding: 12mm !important;
+  }
+
+  #azrya-receipt-brand-header {
+    background-color: #042f2e !important;
+    color: #f8fafc !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

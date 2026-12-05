@@ -1,0 +1,18 @@
+> azrya-batik-frontend@1.0.0 build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 120 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   1.00 kB │ gzip:   0.56 kB
+dist/assets/index-KrmZEQ4d.css   30.53 kB │ gzip:   6.47 kB
+dist/assets/index-Bit8_tZj.js   594.52 kB │ gzip: 141.58 kB
+✓ built in 3.75s
+
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.

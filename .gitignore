@@ -1,0 +1,37 @@
+# Rahasia & Konfigurasi Lingkungan Lokal
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Dependensi & Hasil Build Node.js (Frontend / Backend)
+node_modules/
+dist/
+build/
+coverage/
+npm-debug.log*
+
+# Lingkungan Virtual & Cache Python (AI Service / Data Science)
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# File Unggahan Lokal & Artefak Sementara
+backend/uploads/*
+!backend/uploads/.gitkeep
+*_BACKUP.xlsx
+~$*.xlsx
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Repositori Skill Referensi Lokal (tidak ikut dipush)
+unslop/

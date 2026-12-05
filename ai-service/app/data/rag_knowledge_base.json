@@ -1,0 +1,37 @@
+[
+  {
+    "id": "rag-hpp-01",
+    "sumber": "Panduan HPP Batik Tulis Azrya Batik",
+    "topik": "tanya_hpp",
+    "kata_kunci": ["hpp", "harga pokok", "rumus", "bb", "tkl", "bop", "yield", "susut", "celup", "penyusutan", "canting", "harga saran"],
+    "konten": "Formula HPP Batik Tulis Azrya Batik adalah HPP_unit = (BB + TKL + BOP) / Yield. Biaya Bahan Baku (BB) menghitung pemakaian_qty dikali (1 + susut_persen/100) dikali jumlah_celup dikali harga rata-rata tertimbang (WMA). Tenaga Kerja Langsung (TKL) mencakup upah nyanting (m_canting * u_canting), pewarnaan (u_warna), dan ngelorod (u_lorod). BOP menjumlahkan penyusutan alat ((NP - NS) / UP * alokasi_alat), energi, dan kemasan. Harga jual disarankan dihitung dengan Harga_Saran = HPP_unit / (1 - m_target)."
+  },
+  {
+    "id": "rag-margin-02",
+    "sumber": "Standar Margin & Akuntansi UMKM Azrya Batik",
+    "topik": "tanya_margin",
+    "kata_kunci": ["margin", "laba", "untung", "rugi", "b2g", "b2b", "b2c", "tender", "asn", "diskon", "harga jual", "di bawah hpp", "wma", "katalog"],
+    "konten": "Untuk tender Seragam Instansi / ASN (B2G), margin aman minimal yang disarankan adalah 28% hingga 35% di atas HPP_unit agar menutup risiko susut kain 2% sampai 4% serta termin pembayaran bertahap. Untuk B2B korporat disarankan margin 35% hingga 42%, sedangkan B2C kolektor batik tulis berada di kisaran 45% hingga 55%. Laba Kotor adalah Omzet dikurangi Total HPP; Laba Bersih adalah Laba Kotor dikurangi biaya operasional; WMA adalah harga beli rata-rata tertimbang berdasar kuantitas belanja."
+  },
+  {
+    "id": "rag-kas-03",
+    "sumber": "SOP Laporan Keuangan, Arus Kas & Piutang DP",
+    "topik": "laporan_keuangan",
+    "kata_kunci": ["arus kas", "laporan", "kas", "omzet", "pendapatan", "dp", "belum bayar", "lunas", "piutang", "transfer", "tunai", "qris", "pengeluaran", "pelunasan"],
+    "konten": "Laporan keuangan Azrya Batik memisahkan omzet penjualan, kas masuk diterima (jumlah aktual transaksi Lunas ditambah nominal DP yang sudah dibayarkan), serta piutang tertunda (sisa_tagihan transaksi DP dan Belum Bayar lengkap dengan tanggal bayar dan jatuh tempo). Pembayaran mendukung Transfer Bank, Tunai, QRIS, serta metode atau segmen kustom. Biaya operasional (OPEX) dipisahkan dari belanja stok bahan baku agar perhitungan Laba Bersih tidak terpotong ganda."
+  },
+  {
+    "id": "rag-stok-04",
+    "sumber": "SOP Pengendalian Stok Kain Mori & Lilin Malam",
+    "topik": "stok_bahan",
+    "kata_kunci": ["stok", "kain mori", "mori", "lilin malam", "malam", "klowong", "tembokan", "pewarna", "safety stock", "order", "forecast", "prediksi", "habis", "menipis"],
+    "konten": "Kain Mori Primissima diukur dalam meter (stok pengaman minimal 40 meter) dan Lilin Malam Klowong dalam kg (stok pengaman minimal 10 kg) dengan lead time pemasok 3 hari kerja. Prediksi 14 hari dijalankan oleh model Ridge Regression musiman yang dievaluasi terhadap Moving Average 7-Hari memakai metrik MAE dan RMSE. Rekomendasi pembelian otomatis muncul jika prediksi kebutuhan ditambah safety stock melebihi stok aktual gudang."
+  },
+  {
+    "id": "rag-aplikasi-05",
+    "sumber": "Panduan Fitur & FAQ Aplikasi Azrya Batik ERP",
+    "topik": "panduan_aplikasi",
+    "kata_kunci": ["ocr", "nota", "struk", "scan", "pindai", "verifikasi", "confidence", "privasi", "keamanan", "asli", "sintetis", "fallback", "error", "unauthorized", "ai_timeout", "cara", "panduan", "upload", "csv", "excel", "pos", "kalkulator", "aplikasi", "cetak", "bluetooth"],
+    "konten": "Aplikasi Azrya Batik memiliki 7 modul terintegrasi: Login standar aman berbasis RBAC (Pemilik Anik Suprapti dan Kasir dengan proteksi rate limiting serta akun aktif), Dashboard Finansial & AI (filter kalender real-time), POS Penjualan dengan segmen/metode kustom, pelacakan DP, proteksi jual di bawah HPP, serta cetak struk berlogo resmi (Browser Thermal/A4/Wi-Fi/USB & Web Bluetooth ESC/POS), Pengeluaran Cerdas OCR Nota via FastAPI (/ocr/receipt) dengan penanda Perlu Verifikasi (<75%), filter riwayat, serta input manual, Kalkulator HPP Dinamis yang tersinkron dengan perubahan WMA bahan, Master Produk/Bahan/Kamus Data/Riwayat Harga, serta Panduan Interaktif. Data menerapkan label provenance (ASLI, SINTETIS, SIMULASI, PUBLIK) dan kebijakan Zero Sensitive Data."
+  }
+]

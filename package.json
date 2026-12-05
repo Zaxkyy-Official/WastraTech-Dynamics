@@ -1,0 +1,19 @@
+{
+  "name": "azrya-batik-erp-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azrya Batik ERP (Tim A26-CS087 WastraTech Dynamics) - Capstone Asah 2026",
+  "scripts": {
+    "dev:all": "powershell -ExecutionPolicy Bypass -File ./start-dev.ps1",
+    "dev:core": "powershell -ExecutionPolicy Bypass -File ./start-dev.ps1 -CoreOnly",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:ai": "cd ai-service && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload",
+    "dev:streamlit": "python -m streamlit run data-science/streamlit_app.py --server.port 8501 --server.headless true",
+    "build:frontend": "npm --prefix frontend run build",
+    "seed:users": "npm --prefix backend run seed:users",
+    "test:backend": "npm --prefix backend test",
+    "test:ai": "cd ai-service && python -m pytest tests/test_ai_service.py -v",
+    "test:ds": "pytest data-science/golden_test_hpp.py -v"
+  }
+}

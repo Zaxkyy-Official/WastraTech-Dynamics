@@ -1,0 +1,1133 @@
+{
+  "proyek": "A26-CS087 - WastraTech Dynamics (Azrya Batik)",
+  "sumber_worksheet": "[Asah 2026] Worksheet Capstone - A26-CS087.xlsx",
+  "tanggal_verifikasi": "2026-11-30",
+  "ringkasan": {
+    "total_butir_checklist": 62,
+    "total_true": 48,
+    "total_false": 14,
+    "per_learning_path_true": {
+      "Front End and Back End (Full-Stack)": 19,
+      "Gen AI": 11,
+      "Data Science": 18
+    },
+    "per_learning_path_false": {
+      "Front End and Back End (Full-Stack)": 3,
+      "Gen AI": 8,
+      "Data Science": 3
+    },
+    "total_screenshots_terverifikasi": 26,
+    "total_log_pengujian": 5
+  },
+  "screenshots_terverifikasi": {
+    "laporan/screenshots/01_login_aman.png": {
+      "bytes": 107074,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/02_dashboard_kpi_kalender.png": {
+      "bytes": 166089,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/03_dashboard_forecast_ai_rag.png": {
+      "bytes": 213409,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/04_pos_katalog_keranjang.png": {
+      "bytes": 598858,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/05_pos_riwayat_struk.png": {
+      "bytes": 402012,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/06_ocr_nota_riwayat.png": {
+      "bytes": 311954,
+      "width": 2559,
+      "height": 1336
+    },
+    "laporan/screenshots/07_kalkulator_hpp.png": {
+      "bytes": 306299,
+      "width": 2559,
+      "height": 1341
+    },
+    "laporan/screenshots/08_master_bahan_produk.png": {
+      "bytes": 164319,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/09_master_riwayat_kamus_data.png": {
+      "bytes": 301466,
+      "width": 2559,
+      "height": 1336
+    },
+    "laporan/screenshots/10_panduan_pengguna.png": {
+      "bytes": 313637,
+      "width": 2556,
+      "height": 1333
+    },
+    "laporan/screenshots/11_swagger_api_docs.png": {
+      "bytes": 82067,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/12_streamlit_analytics.png": {
+      "bytes": 84286,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/13_mobile_responsive_dashboard.png": {
+      "bytes": 57102,
+      "width": 390,
+      "height": 844
+    },
+    "laporan/screenshots/14_mobile_responsive_pos.png": {
+      "bytes": 263461,
+      "width": 390,
+      "height": 844
+    },
+    "laporan/screenshots/15_pos_edit_transaksi_modal.png": {
+      "bytes": 214231,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/16_inventory_produk_hapus_konfirmasi.png": {
+      "bytes": 217632,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/17_validasi_error_login.png": {
+      "bytes": 118935,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/18_fastapi_swagger_docs.png": {
+      "bytes": 66265,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/19_rag_guardrail_intent_live.png": {
+      "bytes": 205871,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/20_dashboard_riwayat_ai_modal.png": {
+      "bytes": 218823,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/21_dashboard_upload_csv_modal.png": {
+      "bytes": 173567,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/22_streamlit_forecast_evaluasi.png": {
+      "bytes": 120947,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/23_inventory_riwayat_harga_wma.png": {
+      "bytes": 167429,
+      "width": 1440,
+      "height": 959
+    },
+    "laporan/screenshots/24_mockup_stitch_prapengembangan.png": {
+      "bytes": 137270,
+      "width": 1440,
+      "height": 900
+    },
+    "laporan/screenshots/25_readme_dokumentasi_evaluasi.png": {
+      "bytes": 224869,
+      "width": 1440,
+      "height": 1494
+    },
+    "laporan/screenshots/26_hasil_pengujian_otomatis.png": {
+      "bytes": 207857,
+      "width": 1440,
+      "height": 1419
+    }
+  },
+  "bukti_pengujian_otomatis": {
+    "laporan/test_evidence/01_frontend_build.txt": {
+      "bytes": 733
+    },
+    "laporan/test_evidence/02_backend_integration_17_pass.txt": {
+      "bytes": 2250
+    },
+    "laporan/test_evidence/03_ai_service_pytest_5_pass.txt": {
+      "bytes": 984
+    },
+    "laporan/test_evidence/04_golden_test_hpp_11_pass.txt": {
+      "bytes": 1477
+    },
+    "laporan/test_evidence/05_py_compile_all.txt": {
+      "bytes": 674
+    }
+  },
+  "pemetaan_true": [
+    {
+      "sel": "A3",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyelesaikan satu masalah UMKM yang jelas untuk pengguna yang spesifik.",
+      "screenshots": [
+        "laporan/screenshots/02_dashboard_kpi_kalender.png",
+        "laporan/screenshots/07_kalkulator_hpp.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/App.jsx",
+        "backend/src/app.js"
+      ],
+      "keterangan_bukti": "5 alur utama menjawab pain point keuangan, HPP, & stok Azrya Batik."
+    },
+    {
+      "sel": "A4",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Memiliki minimal 2 fitur utama yang menjawab masalah tersebut.",
+      "screenshots": [
+        "laporan/screenshots/04_pos_katalog_keranjang.png",
+        "laporan/screenshots/06_ocr_nota_riwayat.png",
+        "laporan/screenshots/07_kalkulator_hpp.png",
+        "laporan/screenshots/02_dashboard_kpi_kalender.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/pages/*.jsx"
+      ],
+      "keterangan_bukti": "Tersedia 5 fitur inti melebihi batas minimal 2 fitur utama."
+    },
+    {
+      "sel": "A5",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Memberikan hasil yang sesuai dengan aksi atau input pengguna.",
+      "screenshots": [
+        "laporan/screenshots/05_pos_riwayat_struk.png",
+        "laporan/screenshots/15_pos_edit_transaksi_modal.png",
+        "laporan/screenshots/07_kalkulator_hpp.png",
+        "laporan/screenshots/26_hasil_pengujian_otomatis.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "backend/tests/integration.test.js"
+      ],
+      "keterangan_bukti": "Hasil kalkulasi HPP, stok POS, dan WMA persisten sesuai masukan pengguna."
+    },
+    {
+      "sel": "A6",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Memberi tanda yang jelas saat aksi berhasil, gagal, atau sedang diproses.",
+      "screenshots": [
+        "laporan/screenshots/17_validasi_error_login.png",
+        "laporan/screenshots/16_inventory_produk_hapus_konfirmasi.png",
+        "laporan/screenshots/06_ocr_nota_riwayat.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/components/StatePanel.jsx",
+        "frontend/src/context/ToastContext.jsx"
+      ],
+      "keterangan_bukti": "State loading, toast sukses, dialog konfirmasi hapus, dan error UNAUTHORIZED jelas."
+    },
+    {
+      "sel": "A7",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Mudah digunakan pelaku UMKM dengan panduan yang jelas.",
+      "screenshots": [
+        "laporan/screenshots/10_panduan_pengguna.png",
+        "laporan/screenshots/25_readme_dokumentasi_evaluasi.png"
+      ],
+      "test_evidence": [],
+      "kode_bukti": [
+        "frontend/src/pages/GuidePage.jsx",
+        "README.md"
+      ],
+      "keterangan_bukti": "Halaman Panduan Pengguna (/guide) berisi alur operasional & daftar kode error."
+    },
+    {
+      "sel": "A12",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Front-end dan Back-end dibangun terpisah (decoupled) dan saling terhubung memalui networking call",
+      "screenshots": [
+        "laporan/screenshots/02_dashboard_kpi_kalender.png",
+        "laporan/screenshots/11_swagger_api_docs.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/01_frontend_build.txt",
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/lib/api.js",
+        "backend/src/server.js"
+      ],
+      "keterangan_bukti": "Frontend Vite dan Backend Express dibangun terpisah & terhubung via HTTP REST."
+    },
+    {
+      "sel": "A13",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Front-end dibangun dengan module bundler (seperti Vite atau Webpack)",
+      "screenshots": [
+        "laporan/screenshots/01_login_aman.png",
+        "laporan/screenshots/26_hasil_pengujian_otomatis.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/01_frontend_build.txt"
+      ],
+      "kode_bukti": [
+        "frontend/vite.config.js",
+        "frontend/package.json"
+      ],
+      "keterangan_bukti": "Vite build produksi lulus 120 modul ke dist/ tanpa error."
+    },
+    {
+      "sel": "A14",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Back-end dibangun dengan Express dan URL API sesuai konvensi (misal: /api/v1/resource)",
+      "screenshots": [
+        "laporan/screenshots/11_swagger_api_docs.png",
+        "laporan/screenshots/26_hasil_pengujian_otomatis.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "backend/src/routes/*.js",
+        "backend/src/app.js"
+      ],
+      "keterangan_bukti": "Express REST API mematuhi konvensi /api/v1/resource di seluruh endpoint."
+    },
+    {
+      "sel": "A15",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Antarmuka menggunakan CSS framework dan UI component modern",
+      "screenshots": [
+        "laporan/screenshots/04_pos_katalog_keranjang.png",
+        "laporan/screenshots/05_pos_riwayat_struk.png",
+        "laporan/screenshots/24_mockup_stitch_prapengembangan.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/01_frontend_build.txt"
+      ],
+      "kode_bukti": [
+        "frontend/tailwind.config.js",
+        "frontend/src/index.css"
+      ],
+      "keterangan_bukti": "Antarmuka Tailwind CSS dengan komponen modal, tabel, & tema Azrya Batik."
+    },
+    {
+      "sel": "A16",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Networking calls menggunakan Axios",
+      "screenshots": [
+        "laporan/screenshots/02_dashboard_kpi_kalender.png",
+        "laporan/screenshots/17_validasi_error_login.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/01_frontend_build.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/lib/api.js"
+      ],
+      "keterangan_bukti": "Single Axios instance beserta token JWT & normalisasi error respons."
+    },
+    {
+      "sel": "A18",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Data tersimpan secara persisten.",
+      "screenshots": [
+        "laporan/screenshots/09_master_riwayat_kamus_data.png",
+        "laporan/screenshots/08_master_bahan_produk.png",
+        "laporan/screenshots/23_inventory_riwayat_harga_wma.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "database/xampp/*.sql",
+        "database/supabase/*.sql"
+      ],
+      "keterangan_bukti": "13 tabel database persisten di XAMPP MySQL & skema Supabase PostgreSQL."
+    },
+    {
+      "sel": "A19",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Layanan Gen AI diakses melalui Backend, bukan langsung dari Frontend.",
+      "screenshots": [
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/18_fastapi_swagger_docs.png",
+        "laporan/screenshots/11_swagger_api_docs.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "backend/src/services/ai.service.js"
+      ],
+      "keterangan_bukti": "Seluruh panggilan Gen AI (OCR, Advisor, RAG) dimediasi server backend."
+    },
+    {
+      "sel": "A20",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Hasil tim Data Science (dasbor, prediksi, atau rekomendasi) tampil pada fitur yang relevan.",
+      "screenshots": [
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/07_kalkulator_hpp.png",
+        "laporan/screenshots/12_streamlit_analytics.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt",
+        "laporan/test_evidence/04_golden_test_hpp_11_pass.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/pages/DashboardPage.jsx",
+        "frontend/src/pages/HppCalculatorPage.jsx"
+      ],
+      "keterangan_bukti": "Output HPP, WMA, & Forecast stok MAE/RMSE tampil pada UI web relevan."
+    },
+    {
+      "sel": "A21",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Riwayat hasil layanan Gen AI tersimpan di database.",
+      "screenshots": [
+        "laporan/screenshots/20_dashboard_riwayat_ai_modal.png",
+        "laporan/screenshots/09_master_riwayat_kamus_data.png",
+        "laporan/screenshots/19_rag_guardrail_intent_live.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "backend/src/repositories/ai.repo.js"
+      ],
+      "keterangan_bukti": "Riwayat ringkasan AI, log OCR, dan log chat RAG tersimpan di ai_insights/ocr_logs/chat_logs."
+    },
+    {
+      "sel": "A23",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Backend memvalidasi data menggunakan schema validation (seperti Joi).",
+      "screenshots": [
+        "laporan/screenshots/17_validasi_error_login.png",
+        "laporan/screenshots/15_pos_edit_transaksi_modal.png",
+        "laporan/screenshots/26_hasil_pengujian_otomatis.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "backend/src/validators/*.validator.js",
+        "backend/src/middleware/validate.js"
+      ],
+      "keterangan_bukti": "Seluruh endpoint tulis divalidasi Joi sebelum memanggil controller/service."
+    },
+    {
+      "sel": "A24",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Menangani kegagalan aplikasi maupun layanan Gen AI dan Data Science dengan pesan yang jelas.",
+      "screenshots": [
+        "laporan/screenshots/17_validasi_error_login.png",
+        "laporan/screenshots/20_dashboard_riwayat_ai_modal.png",
+        "laporan/screenshots/10_panduan_pengguna.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "backend/src/middleware/errorHandler.js",
+        "frontend/src/components/StatePanel.jsx"
+      ],
+      "keterangan_bukti": "Error aplikasi, DB, & AI ditangani dengan kode standar + langkah perbaikan."
+    },
+    {
+      "sel": "A26",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Mockup dibuat sebelum pengembangan.",
+      "screenshots": [
+        "laporan/screenshots/24_mockup_stitch_prapengembangan.png"
+      ],
+      "test_evidence": [],
+      "kode_bukti": [
+        "assets/stitch_azrya_batik_erp_platform/",
+        "DESIGN.md"
+      ],
+      "keterangan_bukti": "Mockup 7 layar dibuat di Stitch sebelum pengembangan kode React."
+    },
+    {
+      "sel": "A27",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Antarmuka responsif dengan keputusan desain yang jelas, bukan sekadar mengikuti template umum.",
+      "screenshots": [
+        "laporan/screenshots/13_mobile_responsive_dashboard.png",
+        "laporan/screenshots/14_mobile_responsive_pos.png",
+        "laporan/screenshots/02_dashboard_kpi_kalender.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/01_frontend_build.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/components/AppShell.jsx",
+        "DESIGN.md"
+      ],
+      "keterangan_bukti": "Tata letak mobile-first diuji pada viewport ponsel 390x844 & desktop 1440x900."
+    },
+    {
+      "sel": "A30",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": true,
+      "deskripsi_checklist": "Kontrak API atau format data disepakati dengan tim Gen AI dan Data Science sebelum pengembangan.",
+      "screenshots": [
+        "laporan/screenshots/11_swagger_api_docs.png",
+        "laporan/screenshots/18_fastapi_swagger_docs.png",
+        "laporan/screenshots/09_master_riwayat_kamus_data.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "backend/src/config/swagger.js",
+        "ai-service/app/schemas.py"
+      ],
+      "keterangan_bukti": "Kontrak API & struktur data 13 tabel dikunci dan terdokumentasi di OpenAPI."
+    },
+    {
+      "sel": "C3",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Menjelaskan permasalahan yang mau diselesaikan oleh model yang akan dibuat di README",
+      "screenshots": [
+        "laporan/screenshots/25_readme_dokumentasi_evaluasi.png",
+        "laporan/screenshots/06_ocr_nota_riwayat.png",
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png"
+      ],
+      "test_evidence": [],
+      "kode_bukti": [
+        "README.md",
+        "ai-service/README.md"
+      ],
+      "keterangan_bukti": "Masalah OCR nota fisik dan narasi finansial UMKM dijelaskan eksplisit di README."
+    },
+    {
+      "sel": "C4",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Membangun model AI yang disesuaikan dengan keadaan data yang disediakan oleh tim Data Science.",
+      "screenshots": [
+        "laporan/screenshots/06_ocr_nota_riwayat.png",
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/09_master_riwayat_kamus_data.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/services/ocr_service.py",
+        "ai-service/app/services/forecast_service.py"
+      ],
+      "keterangan_bukti": "Model OCR & forecasting memakai skema data dan katalog bahan baku tim DS."
+    },
+    {
+      "sel": "C5",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Menerapkan tahapan preprocessing data sebelum digunakan oleh model AI.",
+      "screenshots": [
+        "laporan/screenshots/06_ocr_nota_riwayat.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt",
+        "laporan/test_evidence/05_py_compile_all.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/services/ocr_service.py"
+      ],
+      "keterangan_bukti": "Pra-pemrosesan Pillow (Auto-orient, Grayscale, Denoise, Autocontrast, Resize <= 1600px)."
+    },
+    {
+      "sel": "C6",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Diperbolehkan menggunakan API data publik, sumber data, dataset, library, maupun data pribadi apa pun, dengan mencantumkan sumber setiap item yang digunakan di README.",
+      "screenshots": [
+        "laporan/screenshots/25_readme_dokumentasi_evaluasi.png"
+      ],
+      "test_evidence": [],
+      "kode_bukti": [
+        "README.md",
+        "ai-service/README.md",
+        "data-science/README.md"
+      ],
+      "keterangan_bukti": "Seluruh sumber data, API, dan library dicantumkan pada README utama & modul."
+    },
+    {
+      "sel": "C7",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Membangun fitur tambahan generatif AI yang memanfaatkan API model proprietary seperti ChatGPT, Gemini, dll.",
+      "screenshots": [
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/20_dashboard_riwayat_ai_modal.png",
+        "laporan/screenshots/06_ocr_nota_riwayat.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/services/gemini_client.py"
+      ],
+      "keterangan_bukti": "Integrasi Google Gemini API generatif untuk Advisor Mingguan, Vision OCR, & RAG."
+    },
+    {
+      "sel": "C9",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Bekerja sama dengan anggota tim dari Full-stack dalam mengembangkan REST API menggunakan FastAPI atau Flask untuk melakukan serving model AI yang dapat diakses secara online oleh back-end aplikasi.",
+      "screenshots": [
+        "laporan/screenshots/18_fastapi_swagger_docs.png",
+        "laporan/screenshots/11_swagger_api_docs.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt",
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/main.py",
+        "backend/src/services/ai.service.js"
+      ],
+      "keterangan_bukti": "Serving FastAPI (/ocr, /forecast, /insights) dipanggil melalui Express backend."
+    },
+    {
+      "sel": "C20",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyusun prompt terstruktur (template, few-shot) agar hasil konsisten dengan gaya bahasa usaha.",
+      "screenshots": [
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/19_rag_guardrail_intent_live.png",
+        "laporan/screenshots/20_dashboard_riwayat_ai_modal.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/services/insights_service.py"
+      ],
+      "keterangan_bukti": "Prompt terstruktur berbahasa Indonesia selaras dengan domain Azrya Batik."
+    },
+    {
+      "sel": "C21",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Membatasi chatbot agar menolak pertanyaan di luar konteks usaha dengan sopan, lalu mengujinya menggunakan minimal 10 pertanyaan di luar konteks dan menuliskan hasilnya di README.",
+      "screenshots": [
+        "laporan/screenshots/19_rag_guardrail_intent_live.png",
+        "laporan/screenshots/25_readme_dokumentasi_evaluasi.png",
+        "laporan/screenshots/26_hasil_pengujian_otomatis.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/tests/test_ai_service.py",
+        "README.md"
+      ],
+      "keterangan_bukti": "Penolakan sopan 12 pertanyaan di luar konteks teruji di pytest dan dicatat di README."
+    },
+    {
+      "sel": "C24",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyepakati kontrak API bersama tim Full-stack, meliputi endpoint, format request/response, dan kode error, sebelum pengembangan dimulai.",
+      "screenshots": [
+        "laporan/screenshots/18_fastapi_swagger_docs.png",
+        "laporan/screenshots/11_swagger_api_docs.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/schemas.py",
+        "backend/src/validators/ai.validator.js"
+      ],
+      "keterangan_bukti": "Kontrak request/response/error code antara FastAPI dan Express disepakati penuh."
+    },
+    {
+      "sel": "C25",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Menangani input yang tidak valid dan kegagalan layanan AI, termasuk saat API model generatif lambat atau mencapai batas kuota gratis, dengan pesan yang jelas bagi pengguna.",
+      "screenshots": [
+        "laporan/screenshots/20_dashboard_riwayat_ai_modal.png",
+        "laporan/screenshots/10_panduan_pengguna.png",
+        "laporan/screenshots/06_ocr_nota_riwayat.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/services/insights_service.py",
+        "ai-service/app/services/ocr_service.py"
+      ],
+      "keterangan_bukti": "Penanganan input tidak valid, AI_TIMEOUT, AI_QUOTA_EXCEEDED, & fallback deterministik."
+    },
+    {
+      "sel": "C27",
+      "learning_path": "Gen AI",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyediakan dokumentasi API yang dapat dicoba langsung, seperti Swagger atau OpenAPI.",
+      "screenshots": [
+        "laporan/screenshots/18_fastapi_swagger_docs.png",
+        "laporan/screenshots/11_swagger_api_docs.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/main.py",
+        "backend/src/config/swagger.js"
+      ],
+      "keterangan_bukti": "Swagger OpenAPI interaktif tersedia pada FastAPI (/docs) & Express (/api/v1/docs)."
+    },
+    {
+      "sel": "E3",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Mengidentifikasi dan menganalisis bersama tim masalah UMKM yang akan diselesaikan dan menjelaskan peran data dalam solusi tersebut.",
+      "screenshots": [
+        "laporan/screenshots/02_dashboard_kpi_kalender.png",
+        "laporan/screenshots/12_streamlit_analytics.png",
+        "laporan/screenshots/25_readme_dokumentasi_evaluasi.png"
+      ],
+      "test_evidence": [],
+      "kode_bukti": [
+        "data-science/README.md",
+        "data-science/data_dictionary.md"
+      ],
+      "keterangan_bukti": "Analisis pain point UMKM & peran data pada rekap laba rugi, HPP, & stok."
+    },
+    {
+      "sel": "E4",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Merumuskan pertanyaan bisnis yang dapat dijawab melalui analisis data.",
+      "screenshots": [
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/19_rag_guardrail_intent_live.png",
+        "laporan/screenshots/12_streamlit_analytics.png"
+      ],
+      "test_evidence": [],
+      "kode_bukti": [
+        "frontend/src/pages/DashboardPage.jsx"
+      ],
+      "keterangan_bukti": "Pertanyaan bisnis inti (segmen, stok kritis, efisiensi HPP, piutang) terjawab di UI."
+    },
+    {
+      "sel": "E5",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Melakukan seluruh tahapan pengolahan data (data wrangling).",
+      "screenshots": [
+        "laporan/screenshots/21_dashboard_upload_csv_modal.png",
+        "laporan/screenshots/23_inventory_riwayat_harga_wma.png",
+        "laporan/screenshots/26_hasil_pengujian_otomatis.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/04_golden_test_hpp_11_pass.txt"
+      ],
+      "kode_bukti": [
+        "data-science/wrangling.py"
+      ],
+      "keterangan_bukti": "Pipeline wrangling membersihkan mata uang/tanggal, deduplikasi, & sensor kolom PII."
+    },
+    {
+      "sel": "E6",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Mengolah dan menganalisis data untuk menjawab pertanyaan bisnis, disertai penjelasan proses dan hasilnya.",
+      "screenshots": [
+        "laporan/screenshots/12_streamlit_analytics.png",
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/02_dashboard_kpi_kalender.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/04_golden_test_hpp_11_pass.txt"
+      ],
+      "kode_bukti": [
+        "data-science/streamlit_app.py",
+        "backend/src/services/dashboard.service.js"
+      ],
+      "keterangan_bukti": "Analisis tren bulanan, segmen pasar, dan laba bersih OPEX terpisah tersaji jelas."
+    },
+    {
+      "sel": "E7",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyajikan temuan dan rekomendasi yang mudah dipahami serta relevan dengan solusi tim.",
+      "screenshots": [
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/07_kalkulator_hpp.png",
+        "laporan/screenshots/08_master_bahan_produk.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/04_golden_test_hpp_11_pass.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/pages/DashboardPage.jsx",
+        "frontend/src/pages/HppCalculatorPage.jsx"
+      ],
+      "keterangan_bukti": "Temuan margin segmen, harga saran HPP, & rekomendasi restock mudah dipahami UMKM."
+    },
+    {
+      "sel": "E8",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyediakan data atau hasil analisis dalam bentuk yang dapat digunakan oleh anggota tim lain, disertai penjelasan cara penggunaannya.",
+      "screenshots": [
+        "laporan/screenshots/09_master_riwayat_kamus_data.png",
+        "laporan/screenshots/07_kalkulator_hpp.png",
+        "laporan/screenshots/12_streamlit_analytics.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/04_golden_test_hpp_11_pass.txt"
+      ],
+      "kode_bukti": [
+        "data-science/hpp_engine.py",
+        "data-science/outputs/azrya_synthetic_500.csv"
+      ],
+      "keterangan_bukti": "Algoritma HPP, dataset sintetis 500 baris, & kamus data siap dipakai FE/BE/AI."
+    },
+    {
+      "sel": "E9",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Memeriksa ketepatan data dan hasil analisis sebelum digunakan dalam solusi akhir.",
+      "screenshots": [
+        "laporan/screenshots/02_dashboard_kpi_kalender.png",
+        "laporan/screenshots/26_hasil_pengujian_otomatis.png",
+        "laporan/screenshots/07_kalkulator_hpp.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/04_golden_test_hpp_11_pass.txt",
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "data-science/golden_test_hpp.py"
+      ],
+      "keterangan_bukti": "11/11 golden test HPP lulus plus badge rekonsiliasi database real-time pada Dashboard."
+    },
+    {
+      "sel": "E12",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Mengembangkan dasbor interaktif menggunakan Streamlit atau teknologi visualisasi lain yang sesuai.",
+      "screenshots": [
+        "laporan/screenshots/12_streamlit_analytics.png",
+        "laporan/screenshots/22_streamlit_forecast_evaluasi.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/05_py_compile_all.txt"
+      ],
+      "kode_bukti": [
+        "data-science/streamlit_app.py"
+      ],
+      "keterangan_bukti": "Dasbor interaktif Streamlit lengkap dengan KPI, grafik, simulasi HPP, & evaluasi ML."
+    },
+    {
+      "sel": "E13",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Menampilkan indikator bisnis dan menyediakan filter yang relevan untuk membantu pengguna memahami kondisi bisnis.",
+      "screenshots": [
+        "laporan/screenshots/02_dashboard_kpi_kalender.png",
+        "laporan/screenshots/12_streamlit_analytics.png",
+        "laporan/screenshots/22_streamlit_forecast_evaluasi.png"
+      ],
+      "test_evidence": [],
+      "kode_bukti": [
+        "data-science/streamlit_app.py",
+        "frontend/src/pages/DashboardPage.jsx"
+      ],
+      "keterangan_bukti": "Filter asal data, rentang kalender, kategori produk, & segmen pasar aktif."
+    },
+    {
+      "sel": "E14",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyediakan pembaruan data melalui unggahan file atau koneksi ke sumber data.",
+      "screenshots": [
+        "laporan/screenshots/21_dashboard_upload_csv_modal.png",
+        "laporan/screenshots/12_streamlit_analytics.png",
+        "laporan/screenshots/02_dashboard_kpi_kalender.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "data-science/streamlit_app.py",
+        "frontend/src/components/UploadDataModal.jsx"
+      ],
+      "keterangan_bukti": "Pembaruan data melalui unggah CSV/Excel (Streamlit & Web) serta koneksi MySQL/PG."
+    },
+    {
+      "sel": "E15",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Memprioritaskan penggunaan data primer yang diperoleh langsung dari UMKM. Jika data primer tidak tersedia atau belum mencukupi, boleh menggunakan data dummy atau data publik yang sesuai dengan karakteristik data asli.",
+      "screenshots": [
+        "laporan/screenshots/02_dashboard_kpi_kalender.png",
+        "laporan/screenshots/21_dashboard_upload_csv_modal.png",
+        "laporan/screenshots/12_streamlit_analytics.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/04_golden_test_hpp_11_pass.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/pages/DashboardPage.jsx",
+        "data-science/generate_synthetic_data.py"
+      ],
+      "keterangan_bukti": "Prioritas data primer ASLI dengan label jelas SINTETIS untuk 500 baris dataset demo."
+    },
+    {
+      "sel": "E16",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Mengintegrasikan dasbor ke aplikasi web bersama tim Full-stack.",
+      "screenshots": [
+        "laporan/screenshots/02_dashboard_kpi_kalender.png",
+        "laporan/screenshots/12_streamlit_analytics.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "frontend/src/pages/DashboardPage.jsx",
+        "frontend/src/components/StreamlitAnalyticsModal.jsx"
+      ],
+      "keterangan_bukti": "Dasbor analitik terintegrasi lewat tombol Streamlit (/health/streamlit) & modal in-app."
+    },
+    {
+      "sel": "E18",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyepakati kebutuhan dan format data bersama tim Gen AI. Jika data primer tidak mencukupi, boleh menggunakan data dummy atau data publik. Penggunaan data dummy atau data publik harus diberi label yang jelas, disertai penjelasan sumber atau cara pembuatannya serta keterbatasan penggunaannya.",
+      "screenshots": [
+        "laporan/screenshots/09_master_riwayat_kamus_data.png",
+        "laporan/screenshots/25_readme_dokumentasi_evaluasi.png",
+        "laporan/screenshots/21_dashboard_upload_csv_modal.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/04_golden_test_hpp_11_pass.txt"
+      ],
+      "kode_bukti": [
+        "data-science/data_dictionary.md",
+        "README.md"
+      ],
+      "keterangan_bukti": "Format data disepakati lintas tim beserta 4 label provenance & keterbatasan di README."
+    },
+    {
+      "sel": "E19",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Melakukan pelabelan, transformasi, atau feature engineering sesuai kebutuhan model.",
+      "screenshots": [
+        "laporan/screenshots/22_streamlit_forecast_evaluasi.png",
+        "laporan/screenshots/09_master_riwayat_kamus_data.png",
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/services/forecast_service.py",
+        "data-science/generate_synthetic_data.py"
+      ],
+      "keterangan_bukti": "Transformasi tren waktu + siklikal sin/cos serta pelabelan ASLI/SINTETIS."
+    },
+    {
+      "sel": "E20",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyusun kamus data (data dictionary) atau penjelasan isi dataset agar mudah digunakan.",
+      "screenshots": [
+        "laporan/screenshots/09_master_riwayat_kamus_data.png",
+        "laporan/screenshots/25_readme_dokumentasi_evaluasi.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt"
+      ],
+      "kode_bukti": [
+        "data-science/data_dictionary.md",
+        "backend/src/repositories/dictionary.repo.js"
+      ],
+      "keterangan_bukti": "Kamus data 100% dari 13 tabel aktif database tersedia di repo & halaman /inventory."
+    },
+    {
+      "sel": "E21",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Menyiapkan pembagian data yang sesuai untuk training dan testing model serta mencegah kebocoran data.",
+      "screenshots": [
+        "laporan/screenshots/22_streamlit_forecast_evaluasi.png",
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/services/forecast_service.py",
+        "data-science/streamlit_app.py"
+      ],
+      "keterangan_bukti": "Pembagian latih/uji berbasis urutan waktu 75%/25% tanpa kebocoran data masa depan."
+    },
+    {
+      "sel": "E23",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Mengembangkan model classification, regression, forecasting, dan model lain yang sesuai kebutuhan fitur.",
+      "screenshots": [
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/22_streamlit_forecast_evaluasi.png",
+        "laporan/screenshots/18_fastapi_swagger_docs.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "ai-service/app/services/forecast_service.py"
+      ],
+      "keterangan_bukti": "Model Ridge Regression meramalkan kebutuhan Kain Mori (m), Lilin Malam (kg), & omzet."
+    },
+    {
+      "sel": "E27",
+      "learning_path": "Data Science",
+      "status_excel": true,
+      "deskripsi_checklist": "Mengintegrasikan hasil prediksi ke aplikasi web bersama tim Full-stack.",
+      "screenshots": [
+        "laporan/screenshots/03_dashboard_forecast_ai_rag.png",
+        "laporan/screenshots/19_rag_guardrail_intent_live.png"
+      ],
+      "test_evidence": [
+        "laporan/test_evidence/02_backend_integration_17_pass.txt",
+        "laporan/test_evidence/03_ai_service_pytest_5_pass.txt"
+      ],
+      "kode_bukti": [
+        "backend/src/services/ai.service.js",
+        "frontend/src/pages/DashboardPage.jsx"
+      ],
+      "keterangan_bukti": "Hasil prediksi stok & rekomendasi order tampil real-time di Dashboard aplikasi web."
+    }
+  ],
+  "butir_false_aktual": [
+    {
+      "sel": "A8",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": false,
+      "deskripsi_checklist": "Dapat diakses publik secara online melalui browser, termasuk di ponsel."
+    },
+    {
+      "sel": "A29",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": false,
+      "deskripsi_checklist": "Riwayat kode dikelola dengan Git dan GitHub (atau layanan sejenis)."
+    },
+    {
+      "sel": "A31",
+      "learning_path": "Front End and Back End (Full-Stack)",
+      "status_excel": false,
+      "deskripsi_checklist": "Aplikasi di-deploy ke layanan gratis atau free tier (seperti Netlify, Render, Neon, atau Cloudflare Pages)."
+    },
+    {
+      "sel": "C8",
+      "learning_path": "Gen AI",
+      "status_excel": false,
+      "deskripsi_checklist": "Membandingkan minimal 2 model atau konfigurasi dengan metrik yang sama, lalu menuliskan tabel perbandingan dan alasan pemilihan model terbaik di README."
+    },
+    {
+      "sel": "C12",
+      "learning_path": "Gen AI",
+      "status_excel": false,
+      "deskripsi_checklist": "Memeriksa keseimbangan jumlah data antarkelas pada dataset dari tim Data Science dan menanganinya JIKA tidak seimbang, lalu menjelaskan penanganannya di README."
+    },
+    {
+      "sel": "C13",
+      "learning_path": "Gen AI",
+      "status_excel": false,
+      "deskripsi_checklist": "Menerapkan teknik untuk meningkatkan kinerja model, seperti augmentasi data atau penyetelan hyperparameter, lalu menuliskan pengaruhnya terhadap hasil model di README."
+    },
+    {
+      "sel": "C14",
+      "learning_path": "Gen AI",
+      "status_excel": false,
+      "deskripsi_checklist": "Menguji model menggunakan data uji yang disisihkan dengan metrik yang sesuai dengan jenis tugasnya, seperti F1-score untuk klasifikasi atau precision@k untuk rekomendasi, lalu menuliskan hasilnya di README."
+    },
+    {
+      "sel": "C15",
+      "learning_path": "Gen AI",
+      "status_excel": false,
+      "deskripsi_checklist": "Melatih model tambahan yang melengkapi solusi, misalnya model klasifikasi sentimen ulasan pelanggan dengan minimal 2 kelas, yaitu positif dan negatif. Hasilnya dapat ditampilkan di aplikasi web tim atau di dasbor tim Data Science."
+    },
+    {
+      "sel": "C18",
+      "learning_path": "Gen AI",
+      "status_excel": false,
+      "deskripsi_checklist": "Membangun sistem RAG yang terdiri dari model generation (API proprietary atau SLM/LLM open-source yang di-host lokal), model embedding, dan vector database (ChromaDB, FAISS, Pinecone, Weaviate)."
+    },
+    {
+      "sel": "C19",
+      "learning_path": "Gen AI",
+      "status_excel": false,
+      "deskripsi_checklist": "Menjadikan model AI yang dilatih di Main Quest sebagai model klasifikasi intent dengan minimal 4 intent, seperti tanya produk, pemesanan, keluhan, dan lainnya. Hasil klasifikasi dipakai untuk mengarahkan pertanyaan ke alur yang sesuai, misalnya pertanyaan produk dijawab oleh sistem RAG dan keluhan diteruskan ke pemilik usaha."
+    },
+    {
+      "sel": "C26",
+      "learning_path": "Gen AI",
+      "status_excel": false,
+      "deskripsi_checklist": "Mengintegrasikan solusi ke kanal yang dipakai UMKM, seperti Telegram atau WhatsApp. Untuk WhatsApp, tim dapat menggunakan nomor uji gratis dari WhatsApp Cloud API."
+    },
+    {
+      "sel": "E24",
+      "learning_path": "Data Science",
+      "status_excel": false,
+      "deskripsi_checklist": "Melakukan feature engineering dan mengevaluasi pengaruhnya terhadap kinerja model."
+    },
+    {
+      "sel": "E25",
+      "learning_path": "Data Science",
+      "status_excel": false,
+      "deskripsi_checklist": "Menguji model pada data yang tidak digunakan untuk training dengan pembagian data dan metrik evaluasi yang sesuai."
+    },
+    {
+      "sel": "E26",
+      "learning_path": "Data Science",
+      "status_excel": false,
+      "deskripsi_checklist": "Membandingkan hasil model dan menjelaskan keterbatasannya jika menguji lebih dari satu model."
+    }
+  ]
+}

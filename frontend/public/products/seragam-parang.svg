@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240">
+  <rect width="320" height="240" fill="#042F2E"/>
+  <rect x="14" y="14" width="292" height="212" rx="10" fill="#0F766E" stroke="#BDFFDF" stroke-width="2"/>
+  <g stroke="#E8F4EB" stroke-width="3.5" fill="none" stroke-linecap="round">
+    <path d="M40 60 L120 140 M90 45 L170 125 M140 30 L220 110 M190 45 L270 125"/>
+    <circle cx="95" cy="95" r="7" fill="#D97706"/>
+    <circle cx="155" cy="80" r="7" fill="#D97706"/>
+    <circle cx="215" cy="80" r="7" fill="#D97706"/>
+  </g>
+  <text x="160" y="208" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="13" font-weight="600">Seragam ASN Motif Parang</text>
+</svg>

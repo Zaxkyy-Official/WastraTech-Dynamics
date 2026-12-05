@@ -1,0 +1,15 @@
+============================= test session starts =============================
+platform win32 -- Python 3.9.13, pytest-8.4.2, pluggy-1.6.0 -- D:\Certifikat\Asah Path Data Science Specialist\Capstone Project\WastraTech Dynamics\ai-service\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: d:\Certifikat\Asah Path Data Science Specialist\Capstone Project\WastraTech Dynamics\ai-service
+configfile: pytest.ini
+plugins: anyio-4.12.1
+collecting ... collected 5 items
+
+tests/test_ai_service.py::test_health_and_swagger_docs PASSED            [ 20%]
+tests/test_ai_service.py::test_ocr_scan_valid_and_validation_error PASSED [ 40%]
+tests/test_ai_service.py::test_forecast_run PASSED                       [ 60%]
+tests/test_ai_service.py::test_weekly_insight_fallback_and_rag_chat PASSED [ 80%]
+tests/test_ai_service.py::test_rag_guardrail_ten_plus_out_of_context_questions PASSED [100%]
+
+============================== 5 passed in 7.10s ==============================

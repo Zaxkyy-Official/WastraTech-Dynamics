@@ -1,0 +1,446 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>POS Penjualan Bergambar — Azrya Batik</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-forest': '#042F2E',
+        'on-deep-forest': '#FFFFFF',
+        'deep-emerald': '#064E3B',
+        'on-deep-emerald': '#FFFFFF',
+        'sogan-gold': '#D97706',
+        'on-sogan-gold': '#2F1500',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#4D2600',
+        'success': '#16A34A',
+        'on-success': '#002109',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#003914',
+        'light-primary': '#047857',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8F4EB',
+        'light-on-primary-container': '#002115',
+        'light-secondary': '#0F766E',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#F8FAFC',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-on-surface': '#0F172A',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#CBD5E1',
+        'light-outline-variant': '#E2E8F0',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#690005',
+        'dark-primary': '#5FBC97',
+        'dark-on-primary': '#002115',
+        'dark-primary-container': '#00513A',
+        'dark-on-primary-container': '#BDFFDF',
+        'dark-secondary': '#7BD8B1',
+        'dark-on-secondary': '#003827',
+        'dark-surface': '#0F172A',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-low': '#131B2E',
+        'dark-on-surface': '#F8FAFC',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#475569',
+        'dark-outline-variant': '#334155',
+        'dark-error': '#FF897D',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700;800&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Mobile Top Bar -->
+    <header class="lg:hidden bg-deep-forest text-on-deep-forest px-4 py-3 flex items-center justify-between sticky top-0 z-30 border-b border-deep-emerald">
+      <div class="flex items-center gap-3">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrC2KXTYNTMRGY5KoXgs53a_A04waubMaAZfAOVPngr_07bfCTqva2Rb-f36m0fmB_GEG5EuJfm2JOhcYL5G2c26TNY4ay9eFMCU36eVyCOIbjgVuItzcG-rKrC511JWJyV7TH-MiV2wMKE5UnSoTaYR0MYEF0_MKVDdVzLmSE__xQWwmSSODh_js5kbf5kEm-8SK2D6A5bSLUBmH8Sd4arZQxjeMpFCvTi-_fshM14qj3Cg" alt="Logo Azrya Batik" class="w-9 h-9 rounded object-contain bg-deep-forest border border-deep-emerald p-0.5">
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md text-on-deep-forest leading-tight">AZRYA BATIK</span>
+          <span class="font-body text-body-sm text-light-outline">Keuangan &amp; HPP MVP</span>
+        </div>
+      </div>
+      <button type="button" onclick="document.getElementById(&#39;mobile-nav&#39;).classList.toggle(&#39;hidden&#39;)" aria-label="Buka menu navigasi" class="p-2 rounded bg-deep-emerald text-on-deep-emerald">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+      </button>
+    </header>
+
+    <nav id="mobile-nav" class="hidden lg:hidden bg-deep-forest text-on-deep-forest px-4 py-3 border-b border-deep-emerald flex flex-col gap-1">
+      <a href="../dashboard/DashboardFinansialAI.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-outline hover:bg-deep-emerald font-label text-label-sm">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+        <span>Dashboard &amp; AI</span>
+      </a>
+      <a href="../pos/PosPenjualanBergambar.html" class="flex items-center gap-3 px-3 py-2 rounded bg-light-primary text-light-on-primary font-label text-label-sm">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">point_of_sale</span>
+        <span>POS Penjualan</span>
+      </a>
+      <a href="../expenses-scan/PengeluaranOcrNota.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-outline hover:bg-deep-emerald font-label text-label-sm">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+        <span>OCR Nota Belanja</span>
+      </a>
+      <a href="../hpp-calculator/KalkulatorHppDinamis.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-outline hover:bg-deep-emerald font-label text-label-sm">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calculate</span>
+        <span>Kalkulator HPP</span>
+      </a>
+      <a href="../inventory/MasterProdukBahanKamus.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-outline hover:bg-deep-emerald font-label text-label-sm">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">inventory_2</span>
+        <span>Master &amp; Kamus Data</span>
+      </a>
+      <a href="../guide/PanduanPenggunaInteraktif.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-outline hover:bg-deep-emerald font-label text-label-sm">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+        <span>Panduan Pengguna</span>
+      </a>
+    </nav>
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex w-64 shrink-0 bg-deep-forest text-on-deep-forest min-h-[1024px] flex-col justify-between p-4 border-r border-deep-emerald" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-6">
+        <div class="flex items-center gap-3 px-2 py-1">
+          <div class="w-11 h-11 rounded-md bg-deep-forest border border-deep-emerald overflow-hidden shrink-0 p-0.5">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC2KXTYNTMRGY5KoXgs53a_A04waubMaAZfAOVPngr_07bfCTqva2Rb-f36m0fmB_GEG5EuJfm2JOhcYL5G2c26TNY4ay9eFMCU36eVyCOIbjgVuItzcG-rKrC511JWJyV7TH-MiV2wMKE5UnSoTaYR0MYEF0_MKVDdVzLmSE__xQWwmSSODh_js5kbf5kEm-8SK2D6A5bSLUBmH8Sd4arZQxjeMpFCvTi-_fshM14qj3Cg" alt="Logo Azrya Batik" class="w-full h-full object-contain rounded-sm">
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-on-deep-forest">AZRYA BATIK</span>
+            <span class="font-body text-body-sm text-light-outline">Keuangan &amp; HPP MVP</span>
+          </div>
+        </div>
+
+        <nav class="flex flex-col gap-1" aria-label="Navigasi Utama">
+          <a href="../dashboard/DashboardFinansialAI.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-outline hover:bg-deep-emerald hover:text-on-deep-emerald font-label text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span>Dashboard &amp; AI</span>
+          </a>
+          <a href="../pos/PosPenjualanBergambar.html" class="flex items-center gap-3 px-3 py-2.5 rounded bg-light-primary text-light-on-primary font-label text-label-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">point_of_sale</span>
+            <span>POS Penjualan</span>
+          </a>
+          <a href="../expenses-scan/PengeluaranOcrNota.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-outline hover:bg-deep-emerald hover:text-on-deep-emerald font-label text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+            <span>OCR Nota Belanja</span>
+          </a>
+          <a href="../hpp-calculator/KalkulatorHppDinamis.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-outline hover:bg-deep-emerald hover:text-on-deep-emerald font-label text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calculate</span>
+            <span>Kalkulator HPP</span>
+          </a>
+          <a href="../inventory/MasterProdukBahanKamus.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-outline hover:bg-deep-emerald hover:text-on-deep-emerald font-label text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">inventory_2</span>
+            <span>Master &amp; Kamus Data</span>
+          </a>
+          <a href="../guide/PanduanPenggunaInteraktif.html" class="flex items-center gap-3 px-3 py-2.5 rounded text-light-outline hover:bg-deep-emerald hover:text-on-deep-emerald font-label text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+            <span>Panduan Pengguna</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="rounded-md bg-deep-emerald p-3.5 flex flex-col gap-2.5 border border-light-secondary">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-label text-label-sm text-on-deep-emerald">Siti Aminah</span>
+          <span class="px-2 py-0.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">Pemilik</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-light-outline">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">cloud_done</span>
+          <span class="font-body text-body-sm">Supabase DB • Tersinkron</span>
+        </div>
+        <a href="../login/LoginKeamananSesi.html" class="inline-flex items-center gap-1.5 font-label text-label-sm text-light-outline hover:text-on-deep-forest pt-1 border-t border-light-secondary">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+          <span>Keluar Sesi</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main POS Workspace -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-6 max-w-7xl mx-auto w-full">
+      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="font-headline text-headline-lg text-light-on-surface">POS Penjualan Bergambar</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant">Pencatatan penjualan galeri &amp; pesanan tender dengan snapshot HPP dan proteksi harga di bawah HPP.</p>
+        </div>
+        <span class="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-container border border-light-outline-variant font-body text-body-sm text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">receipt</span>
+          Mode Pencatatan (Tanpa Payment Gateway)
+        </span>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left: Visual Product Catalog Grid -->
+        <section class="lg:col-span-7 flex flex-col gap-4">
+          <!-- Category Filter Pills -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="px-3 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">Semua Produk</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface">Kain Batik Tulis</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface">Seragam Instansi / ASN</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface">Selendang</button>
+            <button type="button" class="px-3 py-1.5 rounded-full bg-light-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface">Tas Etnik</button>
+          </div>
+
+          <!-- Product Cards Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-light-surface-container border-2 border-light-primary p-3 flex flex-col gap-2.5 cursor-pointer">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDAqfZY01N4BidzNugb2HPZ_EWbxuss_pfZScjVS-KuCm6BIgFLIZDQUlUfXmxbnfM34wkXp_Nsjvsqaf3JlIF86-w0Lg_kaHgp5jHaKGmXrCmT0s91e-1drBmLoCiCyr4TyXp3dYW8paeWntcfMaB0KMkAQ-sHpedsF_3jNFkjb98zN3qBG_36QJC-MoQMSr2Hvug-Tn7GmjCjUNYYSlV0_lsx_pidIByAQ_j2k0cPG5WRTcpepCiJE1QG" alt="Batik Tulis Sekar Jagad" class="aspect-[4/3] w-full rounded object-cover bg-light-surface-container-low">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-light-primary">Kain Batik Tulis</span>
+                <h2 class="font-title text-title-md text-light-on-surface">Sekar Jagad Sogan</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Stok: 8 • HPP: Rp 980.000</p>
+              </div>
+              <p class="font-label text-label-lg text-light-on-surface tabular-nums">Rp 1.850.000</p>
+            </div>
+
+            <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-light-surface-container border border-light-outline-variant p-3 flex flex-col gap-2.5 hover:border-light-primary cursor-pointer">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5FkPhBGyRMIgZbf5mERfAu_OwYIzyMwG_AeSTJj6WvGTcK9vhlLpilSAuRdq_MQHC8MN9OwvvBqZabKjJzXYTK5Q9CXOZA2BwIelVkADZ4-UD65fTrV8ezOHnEGwUaZbfhQI4-0hLFFfo8xBikHAOFsM9GqBBeOsfmFuYLzuJ8cZ6rnwh72uPin3H442PTYkFk85JwGvZKzugWPQoGK4uOc4FfJ_Kff3Z3ne2Y8jEoSAkzXcXVk8DKRGvwQ" alt="Seragam Instansi ASN" class="aspect-[4/3] w-full rounded object-cover bg-light-surface-container-low">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Seragam Instansi / ASN</span>
+                <h2 class="font-title text-title-md text-light-on-surface">Kemeja Dinas Parang</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Stok: 24 • HPP: Rp 215.000</p>
+              </div>
+              <p class="font-label text-label-lg text-light-on-surface tabular-nums">Rp 325.000</p>
+            </div>
+
+            <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-light-surface-container border border-light-outline-variant p-3 flex flex-col gap-2.5 hover:border-light-primary cursor-pointer">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBO8GTp4vwDddcy8nZ0cdHfUg6-RRhNM1tJ0kn0swpnh3mzFfUsMfyCKNVkgukX3SUrwfNHdOJu9gnARCQn2LXxJFRwlPRm1BJfDb4XJECO3cyILwIXhrBmcx1JkGzWIExW_PSQ3_-egdk3lFZ4jqHdMaAroUNPNBpRL6t4myVGPhy0Mb5bL8BsBc3HhggcQM0ZV8EhWi0d5aPDm1weX7S9f2ORXx3J1P2yqyT6bwiTeIKuWEL_FxO1NoXF-w" alt="Batik Tulis Parang Kusumo" class="aspect-[4/3] w-full rounded object-cover bg-light-surface-container-low">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Kain Batik Tulis</span>
+                <h2 class="font-title text-title-md text-light-on-surface">Parang Kusumo Klasik</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Stok: 5 • HPP: Rp 1.050.000</p>
+              </div>
+              <p class="font-label text-label-lg text-light-on-surface tabular-nums">Rp 2.100.000</p>
+            </div>
+
+            <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-light-surface-container border border-light-outline-variant p-3 flex flex-col gap-2.5 hover:border-light-primary cursor-pointer">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCLb9ZDhgUCDkHBk8yeIqYzcww_JSEpMHre79ok3lA6G0564kPU3N_DdoQjKDbGruB43U4GyTMRiQO9osPmyFp9_MI1K53jH76ZGhV5LzRdIG65KthbDIOO1_HqyEemrODzUWhp22W6S_Dhi1jOT0acyYI8Bl70WXgLxd58rXO_Zyd4hnoBB3L7YRv5zqF7wUookMX2xUyT2DxBBUHKF0hUvFHI1wjuIeeTtWZdphPR7BeSWkADDERU5upF9dr2TA" alt="Selendang Sutra Buketan" class="aspect-[4/3] w-full rounded object-cover bg-light-surface-container-low">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Selendang</span>
+                <h2 class="font-title text-title-md text-light-on-surface">Selendang Sutra Buketan</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Stok: 11 • HPP: Rp 390.000</p>
+              </div>
+              <p class="font-label text-label-lg text-light-on-surface tabular-nums">Rp 680.000</p>
+            </div>
+
+            <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="rounded-md bg-light-surface-container border border-light-outline-variant p-3 flex flex-col gap-2.5 hover:border-light-primary cursor-pointer">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBwabxET96ad1MuX6wHjuN2ayWgBrh3GZA_gI4wRuDN-AmY9vDyE8SERh0dUm65TyAm1yolMnEJvy5eQAjRqYZcxPsWPGeiQMTeiHet-qlkhbD96B_rRRZblft1-R9FnPiVAl0mcCHiaXBT9UobdSws2QilK3-PbIqRGIkBAxO6BX0d-1PqlPy1e69-xAhkR-jWe4LYI_e_DG7Up5vSP117SyX2HlBc1GFFQ5MA4JngjSMXixSukyuK" alt="Tas Etnik Kulit Batik" class="aspect-[4/3] w-full rounded object-cover bg-light-surface-container-low">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Tas Etnik</span>
+                <h2 class="font-title text-title-md text-light-on-surface">Tote Kulit &amp; Batik Tulis</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">Stok: 6 • HPP: Rp 420.000</p>
+              </div>
+              <p class="font-label text-label-lg text-light-on-surface tabular-nums">Rp 750.000</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Order Form, Cart Preview & Below-HPP Alert -->
+        <aside class="lg:col-span-5 bg-light-surface-container border border-light-outline-variant rounded-md p-5 flex flex-col gap-4">
+          <header class="flex items-center justify-between border-b border-light-outline-variant pb-3">
+            <h2 class="font-headline text-title-lg text-light-on-surface">Keranjang &amp; Margin</h2>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant">#TRX-2026-089</span>
+          </header>
+
+          <!-- Cart Item with Thumbnail -->
+          <div class="rounded bg-light-surface p-3 border border-light-outline-variant flex items-center gap-3">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDAqfZY01N4BidzNugb2HPZ_EWbxuss_pfZScjVS-KuCm6BIgFLIZDQUlUfXmxbnfM34wkXp_Nsjvsqaf3JlIF86-w0Lg_kaHgp5jHaKGmXrCmT0s91e-1drBmLoCiCyr4TyXp3dYW8paeWntcfMaB0KMkAQ-sHpedsF_3jNFkjb98zN3qBG_36QJC-MoQMSr2Hvug-Tn7GmjCjUNYYSlV0_lsx_pidIByAQ_j2k0cPG5WRTcpepCiJE1QG" alt="Sekar Jagad Sogan" class="w-14 h-14 rounded object-cover shrink-0">
+            <div class="flex-1 flex flex-col gap-0.5">
+              <span class="font-title text-title-md text-light-on-surface">Sekar Jagad Sogan</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">HPP Unit: Rp 980.000</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded bg-light-surface-container border border-light-outline font-label text-label-sm tabular-nums">2 pcs</span>
+            </div>
+          </div>
+
+          <!-- Order Details Form -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface">Harga Jual / Unit (Rp)</span>
+              <input type="number" value="950000" class="rounded border border-light-error bg-light-surface-container px-3 py-2 font-body text-body-md text-light-on-surface tabular-nums">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface">Segmen Pelanggan</span>
+              <select class="rounded border border-light-outline bg-light-surface-container px-3 py-2 font-body text-body-md text-light-on-surface">
+                <option>B2G Instansi/Dinas</option>
+                <option>B2B Korporat/Sekolah</option>
+                <option>B2C Kolektor/Umum</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface">Metode Pembayaran</span>
+              <select class="rounded border border-light-outline bg-light-surface-container px-3 py-2 font-body text-body-md text-light-on-surface">
+                <option>Transfer Bank</option>
+                <option>Tunai</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-sm text-light-on-surface">Status Pembayaran</span>
+              <select class="rounded border border-light-outline bg-light-surface-container px-3 py-2 font-body text-body-md text-light-on-surface">
+                <option>DP</option>
+                <option>Lunas</option>
+                <option>Belum Bayar</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Prominent Below-HPP Warning -->
+          <div class="rounded bg-light-error-container text-light-on-error-container p-3.5 flex items-start gap-2.5" role="alert">
+            <span class="material-symbols-outlined text-[20px] mt-0.5 shrink-0" aria-hidden="true">warning</span>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-label text-label-sm">Peringatan: Harga Jual di Bawah HPP Unit!</span>
+              <p class="font-body text-body-sm tabular-nums">
+                Harga penawaran Rp 950.000 lebih rendah Rp 30.000/pcs dari HPP (Rp 980.000). Estimasi rugi: -Rp 60.000 (-3,2%).
+              </p>
+            </div>
+          </div>
+
+          <!-- Live Totals -->
+          <div class="rounded bg-light-surface-container-low p-3.5 flex flex-col gap-1.5 font-body text-body-sm tabular-nums">
+            <div class="flex justify-between">
+              <span class="text-light-on-surface-variant">Total Penjualan (2 pcs)</span>
+              <span class="font-label text-light-on-surface">Rp 1.900.000</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-light-on-surface-variant">Total Snapshot HPP</span>
+              <span class="font-label text-light-on-surface">Rp 1.960.000</span>
+            </div>
+            <div class="flex justify-between items-center pt-1.5 border-t border-light-outline-variant bg-light-error-container text-light-on-error-container px-2.5 py-1.5 rounded">
+              <span class="font-label text-label-sm">Estimasi Margin</span>
+              <span class="font-label text-label-sm">-Rp 60.000 (-3,2%)</span>
+            </div>
+          </div>
+
+          <button type="button" class="w-full inline-flex items-center justify-center gap-2 rounded bg-light-primary text-light-on-primary px-4 py-2.5 font-label text-label-lg hover:bg-deep-emerald">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
+            <span>Simpan Transaksi POS</span>
+          </button>
+        </aside>
+      </div>
+
+      <!-- Recent Transactions Table -->
+      <section class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-headline text-title-lg text-light-on-surface">Riwayat Transaksi Terbaru</h2>
+          <div class="flex flex-wrap gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Lunas</span>
+            <span class="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">DP</span>
+            <span class="px-2.5 py-1 rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm">Belum Bayar</span>
+          </div>
+        </div>
+
+        <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto rounded-md border border-light-outline-variant bg-light-surface-container">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+              <tr>
+                <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-variant">Produk</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-variant">Segmen &amp; Metode</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-variant text-right">Total (Rp)</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-variant text-right">Margin</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-sm text-light-on-surface-variant">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-outline-variant font-body text-body-md">
+              <tr>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-3">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5FkPhBGyRMIgZbf5mERfAu_OwYIzyMwG_AeSTJj6WvGTcK9vhlLpilSAuRdq_MQHC8MN9OwvvBqZabKjJzXYTK5Q9CXOZA2BwIelVkADZ4-UD65fTrV8ezOHnEGwUaZbfhQI4-0hLFFfo8xBikHAOFsM9GqBBeOsfmFuYLzuJ8cZ6rnwh72uPin3H442PTYkFk85JwGvZKzugWPQoGK4uOc4FfJ_Kff3Z3ne2Y8jEoSAkzXcXVk8DKRGvwQ" alt="Kemeja Dinas" class="w-10 h-10 rounded object-cover shrink-0">
+                    <div>
+                      <p class="font-title text-title-md text-light-on-surface">Kemeja Dinas Parang (20 pcs)</p>
+                      <p class="font-body text-body-sm text-light-on-surface-variant">21 Nov 2026 • #TRX-088</p>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-4 py-3 text-light-on-surface-variant">B2G • Transfer</td>
+                <td class="px-4 py-3 text-right tabular-nums text-light-on-surface">Rp 6.500.000</td>
+                <td class="px-4 py-3 text-right tabular-nums text-light-primary">+33,8%</td>
+                <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Lunas</span></td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-3">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrCLb9ZDhgUCDkHBk8yeIqYzcww_JSEpMHre79ok3lA6G0564kPU3N_DdoQjKDbGruB43U4GyTMRiQO9osPmyFp9_MI1K53jH76ZGhV5LzRdIG65KthbDIOO1_HqyEemrODzUWhp22W6S_Dhi1jOT0acyYI8Bl70WXgLxd58rXO_Zyd4hnoBB3L7YRv5zqF7wUookMX2xUyT2DxBBUHKF0hUvFHI1wjuIeeTtWZdphPR7BeSWkADDERU5upF9dr2TA" alt="Selendang Sutra" class="w-10 h-10 rounded object-cover shrink-0">
+                    <div>
+                      <p class="font-title text-title-md text-light-on-surface">Selendang Sutra Buketan (5 pcs)</p>
+                      <p class="font-body text-body-sm text-light-on-surface-variant">20 Nov 2026 • #TRX-087</p>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-4 py-3 text-light-on-surface-variant">B2B • Transfer</td>
+                <td class="px-4 py-3 text-right tabular-nums text-light-on-surface">Rp 3.400.000</td>
+                <td class="px-4 py-3 text-right tabular-nums text-light-primary">+42,6%</td>
+                <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">DP</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

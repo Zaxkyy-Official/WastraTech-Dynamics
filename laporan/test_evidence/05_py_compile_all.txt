@@ -1,0 +1,20 @@
+PY_COMPILE_OK count=19
+ai-service/app/__init__.py
+ai-service/app/config.py
+ai-service/app/main.py
+ai-service/app/routers/__init__.py
+ai-service/app/routers/forecast.py
+ai-service/app/routers/insights.py
+ai-service/app/routers/ocr.py
+ai-service/app/schemas.py
+ai-service/app/services/__init__.py
+ai-service/app/services/forecast_service.py
+ai-service/app/services/gemini_client.py
+ai-service/app/services/insights_service.py
+ai-service/app/services/ocr_service.py
+ai-service/tests/test_ai_service.py
+data-science/generate_synthetic_data.py
+data-science/golden_test_hpp.py
+data-science/hpp_engine.py
+data-science/streamlit_app.py
+data-science/wrangling.py

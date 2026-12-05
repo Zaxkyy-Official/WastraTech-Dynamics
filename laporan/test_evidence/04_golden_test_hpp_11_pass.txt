@@ -1,0 +1,20 @@
+============================= test session starts =============================
+platform win32 -- Python 3.9.13, pytest-8.4.2, pluggy-1.6.0 -- D:\Certifikat\Asah Path Data Science Specialist\Capstone Project\WastraTech Dynamics\ai-service\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: d:\Certifikat\Asah Path Data Science Specialist\Capstone Project\WastraTech Dynamics
+plugins: anyio-4.12.1
+collecting ... collected 11 items
+
+data-science/golden_test_hpp.py::test_wma_multi_purchase_golden PASSED   [  9%]
+data-science/golden_test_hpp.py::test_material_cost_shrinkage_and_multi_dip PASSED [ 18%]
+data-science/golden_test_hpp.py::test_tool_depreciation_golden PASSED    [ 27%]
+data-science/golden_test_hpp.py::test_hpp_batik_tulis_sekar_jagad_golden PASSED [ 36%]
+data-science/golden_test_hpp.py::test_hpp_seragam_asn_batch_yield_golden PASSED [ 45%]
+data-science/golden_test_hpp.py::test_hpp_validation_guards PASSED       [ 54%]
+data-science/golden_test_hpp.py::test_wrangling_zero_sensitive_data_and_currency PASSED [ 63%]
+data-science/golden_test_hpp.py::test_synthetic_500_rows_integrity PASSED [ 72%]
+data-science/golden_test_hpp.py::test_hpp_selendang_batik_sutra_golden PASSED [ 81%]
+data-science/golden_test_hpp.py::test_hpp_tas_etnik_batik_kulit_golden PASSED [ 90%]
+data-science/golden_test_hpp.py::test_hpp_below_cost_margin_alert_golden PASSED [100%]
+
+============================= 11 passed in 2.87s ==============================

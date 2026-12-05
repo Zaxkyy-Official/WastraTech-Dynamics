@@ -1,0 +1,28 @@
+> azrya-batik-backend@1.0.0 test
+> node --test tests/integration.test.js
+
+✔ 1. Health check terhubung ke XAMPP MariaDB (349.1723ms)
+✔ 2. Autentikasi RBAC owner & cashier dengan bcrypt/JWT serta penolakan UNAUTHORIZED (387.0995ms)
+✔ 3. Kesesuaian kalkulasi HPP dinamis dengan golden test Python (172.6117ms)
+✔ 4. Proteksi POS harga di bawah HPP, transaksi valid, dan pembersihan uji (288.9333ms)
+✔ 5. Kamus Data 13 tabel, metrik Arus Kas & Insight, dan alias rute AI/RAG/Forecast (2094.8029ms)
+✔ 6. Health probe AI & Streamlit, OCR scan (/expenses/scan), simpan expense WMA, dan upload gambar produk (1012.595ms)
+✔ 7. Pembaruan stok bahan baku via PUT /materials/:id dan proteksi RBAC kasir (18.6887ms)
+✔ 8. Filter kalender real-time hari berjalan serta payload all_materials dan catalog_products di dashboard (161.9706ms)
+✔ 9. Detail satu per satu & DELETE produk, bahan baku, riwayat harga beserta proteksi konflik FK (189.0655ms)
+✔ 10. Edit lengkap Produk Katalog (PUT /products/:id) dan Riwayat Harga Bahan (PUT /material-prices/:id) dengan hitung ulang WMA (105.2668ms)
+✔ 11. Penambahan otomatis kategori kustom dan bahan baku baru + WMA dari verifikasi pengeluaran/OCR (/expenses) (122.1025ms)
+✔ 12. Urutan teratas Riwayat Pengeluaran terbaru, CRUD PUT/DELETE /expenses/:id + rollback stok/WMA, & pemisahan Laba Bersih OPEX vs bahan baku (331.7966ms)
+✔ 13. Filter & pencarian GET /api/v1/expenses (q kode/toko/item bahan, sumber, status_verifikasi, kategori, rentang tanggal hari berjalan, & validasi Joi) (143.1684ms)
+✔ 14. Audit seluruh rute Edit (PUT) & Hapus (DELETE) Express dan CRUD penuh transaksi POS, resep HPP, master bahan, & riwayat harga (169.0782ms)
+✔ 15. Pengamanan akun nonaktif (401/403), penolakan RBAC kasir di seluruh rute sensitif, & rate limiting login (429) (1169.8597ms)
+✔ 16. POS segmen & metode bayar kustom, DP + sisa_tagihan + kalender bayar, edit item (delta stok), pelunasan, & akurasi Dashboard (63.9889ms)
+✔ 17. Audit HPP: validasi NS <= NP, product_id PUT resep, sinkronisasi snapshot HPP saat WMA berubah & proteksi POS (279.2991ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7939.6248
