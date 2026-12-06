@@ -1,3 +1,4 @@
+# Author: Haidar Azhar Bihaque Amrulloh (DS952B6Y0699) - DS 2 Forecasting & ML
 """Generator 500 baris data transaksi sintetis Azrya Batik berlabel SINTETIS."""
 
 from datetime import datetime, timedelta
