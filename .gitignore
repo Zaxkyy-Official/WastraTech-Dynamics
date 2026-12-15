@@ -6,6 +6,7 @@
 *.pem
 *.key
 
+
 # Dependensi & Hasil Build Node.js (Frontend / Backend)
 node_modules/
 dist/
@@ -27,6 +28,8 @@ __pycache__/
 # File Unggahan Lokal & Artefak Sementara
 backend/uploads/*
 !backend/uploads/.gitkeep
+# Bukti nota privat (H-04): object storage lokal tidak boleh ikut repo/statis publik
+backend/private-uploads/
 *_BACKUP.xlsx
 ~$*.xlsx
 .DS_Store

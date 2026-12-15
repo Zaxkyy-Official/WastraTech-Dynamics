@@ -13,8 +13,18 @@ async function summary(req, res, next) {
 async function uploadData(req, res, next) {
   try {
     const origin = (req.body.data_origin || 'ASLI').toUpperCase();
-    const result = await dashboardService.importTabularTransactions(req.file, origin, req.user.id);
-    return sendSuccess(res, result, `Berhasil mengimpor ${result.inserted_rows} baris transaksi.`, 201);
+    const result = await dashboardService.importTabularTransactions(
+      req.file,
+      origin,
+      req.user.id,
+      req.ip,
+    );
+    return sendSuccess(
+      res,
+      result,
+      `Berhasil mengimpor ${result.inserted_rows} baris transaksi.`,
+      201,
+    );
   } catch (err) {
     return next(err);
   }

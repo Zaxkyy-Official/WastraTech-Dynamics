@@ -4,7 +4,7 @@ async function listForecasts({ data_origin } = {}) {
   const params = [];
   let whereSql = '';
   if (data_origin && data_origin !== 'SEMUA') {
-    whereSql = 'WHERE data_origin = ?';
+    whereSql = 'WHERE data_origin = $1';
     params.push(data_origin);
   }
   const { rows } = await query(
@@ -27,7 +27,7 @@ async function saveForecasts(items) {
       `INSERT INTO forecasts (
         id, target, kategori_produk, periode, nilai_prediksi, stok_pengaman,
         rekomendasi_order, mae, rmse, model_version, data_origin
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         item.id,
         item.target,
@@ -49,7 +49,8 @@ async function saveForecasts(items) {
 async function listAiInsights(limit = 10) {
   const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 50);
   const { rows } = await query(
-    `SELECT * FROM ai_insights ORDER BY created_at DESC LIMIT ${safeLimit}`,
+    `SELECT * FROM ai_insights ORDER BY created_at DESC LIMIT $1`,
+    [safeLimit],
   );
   return rows.map((r) => ({
     ...r,
@@ -61,7 +62,7 @@ async function listAiInsights(limit = 10) {
 async function saveAiInsight(payload) {
   await query(
     `INSERT INTO ai_insights (id, periode, prompt_version, isi_json, is_fallback, status)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+     VALUES ($1, $2, $3, $4, $5, $6)`,
     [
       payload.id,
       payload.periode,
@@ -71,7 +72,7 @@ async function saveAiInsight(payload) {
       payload.status,
     ],
   );
-  const { rows } = await query('SELECT * FROM ai_insights WHERE id = ? LIMIT 1', [payload.id]);
+  const { rows } = await query('SELECT * FROM ai_insights WHERE id = $1 LIMIT 1', [payload.id]);
   const r = rows[0];
   return {
     ...r,
@@ -85,11 +86,12 @@ async function listChatLogs(userId, limit = 20) {
   const params = [];
   let whereSql = '';
   if (userId) {
-    whereSql = 'WHERE user_id = ? OR user_id IS NULL';
+    whereSql = 'WHERE user_id = $1 OR user_id IS NULL';
     params.push(userId);
   }
+  params.push(safeLimit);
   const { rows } = await query(
-    `SELECT * FROM chat_logs ${whereSql} ORDER BY created_at DESC LIMIT ${safeLimit}`,
+    `SELECT * FROM chat_logs ${whereSql} ORDER BY created_at DESC LIMIT $${params.length}`,
     params,
   );
   return rows.map((r) => ({
@@ -101,7 +103,7 @@ async function listChatLogs(userId, limit = 20) {
 async function saveChatLog(payload) {
   await query(
     `INSERT INTO chat_logs (id, user_id, pertanyaan, intent_terdeteksi, jawaban, sumber_rag, ditolak_luar_konteks)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     [
       payload.id,
       payload.user_id || null,
@@ -112,7 +114,7 @@ async function saveChatLog(payload) {
       Boolean(payload.ditolak_luar_konteks),
     ],
   );
-  const { rows } = await query('SELECT * FROM chat_logs WHERE id = ? LIMIT 1', [payload.id]);
+  const { rows } = await query('SELECT * FROM chat_logs WHERE id = $1 LIMIT 1', [payload.id]);
   const r = rows[0];
   return {
     ...r,

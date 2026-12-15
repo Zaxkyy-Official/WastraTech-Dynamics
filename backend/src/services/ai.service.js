@@ -1,6 +1,5 @@
 const crypto = require('crypto');
-const axios = require('axios');
-const env = require('../config/env');
+const computeClient = require('../clients/computeClient');
 const aiRepo = require('../repositories/ai.repo');
 const materialRepo = require('../repositories/material.repo');
 const productRepo = require('../repositories/product.repo');
@@ -20,83 +19,26 @@ function formatRp(num) {
   return `Rp ${Math.round(Number(num || 0)).toLocaleString('id-ID')}`;
 }
 
-function getAiCandidateUrls() {
-  const base = env.aiServiceUrl;
-  const list = [base];
-  if (base.includes('127.0.0.1')) {
-    list.push(base.replace('127.0.0.1', 'localhost'));
-  } else if (base.includes('localhost')) {
-    list.push(base.replace('localhost', '127.0.0.1'));
-  }
-  return [...new Set(list)];
-}
-
-async function postToAiService(endpointPath, payload, timeoutMs = 15000) {
-  let lastErr;
-  for (const base of getAiCandidateUrls()) {
-    try {
-      const resp = await axios.post(`${base}${endpointPath}`, payload, { timeout: timeoutMs });
-      return resp.data;
-    } catch (err) {
-      lastErr = err;
-    }
-  }
-  throw lastErr || new Error('AI service tidak tersedia');
-}
-
 async function buildLiveContextMetrics(dataOrigin = 'ASLI') {
-  const originFilter = dataOrigin === 'SEMUA' ? undefined : dataOrigin;
-  const [trxList, expList, materials, products] = await Promise.all([
-    transactionRepo.listTransactions({ data_origin: originFilter, limit: 500 }),
-    expenseRepo.listExpenses({ data_origin: originFilter, limit: 300 }),
+  const origin = dataOrigin === 'SEMUA' ? undefined : dataOrigin;
+  const [trxAgg, expAgg, materials, products] = await Promise.all([
+    transactionRepo.getDashboardAggregates({ data_origin: origin, use_daily_trend: false }),
+    expenseRepo.getExpenseAggregates({
+      data_origin: origin,
+      inventory_categories: [...INVENTORY_EXPENSE_CATEGORIES],
+    }),
     materialRepo.listMaterials(),
     productRepo.listProducts(),
   ]);
 
-  let omzet = 0;
-  let totalHpp = 0;
-  let kasMasukDiterima = 0;
-  let piutangTertunda = 0;
-  let dpBelumCount = 0;
-  const productRevenue = new Map();
-
-  for (const t of trxList) {
-    omzet += t.total;
-    totalHpp += t.total_hpp;
-
-    const nominalDibayar = Number(
-      t.nominal_dibayar ?? (t.status_bayar === 'lunas' ? t.total : t.status_bayar === 'dp' ? t.total * 0.5 : 0),
-    );
-    const sisaTagihan = Number(t.sisa_tagihan ?? Math.max(0, t.total - nominalDibayar));
-    kasMasukDiterima += nominalDibayar;
-    piutangTertunda += sisaTagihan;
-
-    if (t.status_bayar !== 'lunas') {
-      dpBelumCount += 1;
-    }
-    for (const item of t.items) {
-      productRevenue.set(item.product_nama, (productRevenue.get(item.product_nama) || 0) + item.subtotal);
-    }
-  }
-
-  let belanjaBahanBaku = 0;
-  let biayaOperasional = 0;
-  for (const e of expList) {
-    const kat = String(e.kategori || '').trim().toLowerCase();
-    if (INVENTORY_EXPENSE_CATEGORIES.has(kat)) {
-      belanjaBahanBaku += Number(e.total || 0);
-    } else {
-      biayaOperasional += Number(e.total || 0);
-    }
-  }
+  const omzet = trxAgg.omzet;
+  const totalHpp = trxAgg.total_hpp;
+  const kasMasukDiterima = Math.round(trxAgg.kas_masuk * 100) / 100;
+  const piutangTertunda = Math.round(trxAgg.piutang * 100) / 100;
   const labaKotor = omzet - totalHpp;
-  const labaBersih = labaKotor - biayaOperasional;
-  kasMasukDiterima = Math.round(kasMasukDiterima * 100) / 100;
-  piutangTertunda = Math.round(piutangTertunda * 100) / 100;
+  const labaBersih = labaKotor - expAgg.biaya_operasional;
   const marginPersen = omzet > 0 ? Math.round((labaKotor / omzet) * 1000) / 10 : 0;
-  const topProduct =
-    [...productRevenue.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ||
-    'Seragam Instansi / Batik ASN Motif Parang';
+  const topProduct = trxAgg.product_totals[0]?.nama || 'Seragam Instansi / Batik ASN Motif Parang';
   const stokMenipis = materials
     .filter((m) => m.stok_saat_ini <= m.stok_minimum)
     .map((m) => `${m.nama} (${m.stok_saat_ini} ${m.satuan})`);
@@ -104,16 +46,16 @@ async function buildLiveContextMetrics(dataOrigin = 'ASLI') {
   return {
     omzet,
     total_hpp: totalHpp,
-    total_pengeluaran: biayaOperasional,
-    biaya_operasional: biayaOperasional,
-    belanja_bahan_baku: belanjaBahanBaku,
+    total_pengeluaran: expAgg.biaya_operasional,
+    biaya_operasional: expAgg.biaya_operasional,
+    belanja_bahan_baku: expAgg.belanja_bahan_baku,
     laba_kotor: labaKotor,
     laba_bersih: labaBersih,
     kas_masuk_diterima: kasMasukDiterima,
     piutang_tertunda: piutangTertunda,
     margin_persen: marginPersen,
-    jumlah_transaksi: trxList.length,
-    transaksi_dp_belum_lunas: dpBelumCount,
+    jumlah_transaksi: trxAgg.jumlah_transaksi,
+    transaksi_dp_belum_lunas: trxAgg.dp_count + trxAgg.belum_count,
     stok_menipis: stokMenipis,
     produk_terlaris: topProduct,
     stok_bahan: materials.slice(0, 6).map((m) => ({
@@ -232,8 +174,27 @@ async function runForecast({ periode, data_origin, lead_time_hari }) {
 
   let forecastsOut = [];
   try {
-    const data = await postToAiService('/forecast', { periode, data_origin, targets }, Math.max(10000, env.aiTimeoutMs));
-    forecastsOut = data?.forecasts || [];
+    const historyPayload = targets.map((t) => ({
+      target: t.target,
+      kategori_produk: t.kategori_produk,
+      stok_saat_ini: t.stok_saat_ini,
+      values: t.history || [],
+    }));
+    const data = await computeClient.runForecast({
+      periode,
+      data_origin,
+      lead_time_hari,
+      history: historyPayload,
+    });
+    const metaByTarget = new Map(targets.map((t) => [t.target, t]));
+    forecastsOut = (data?.forecasts || []).map((f) => ({
+      ...f,
+      kategori_produk: metaByTarget.get(f.target)?.kategori_produk || 'Semua Kategori',
+      periode,
+      data_origin,
+      stok_saat_ini: metaByTarget.get(f.target)?.stok_saat_ini ?? 0,
+    }));
+    if (forecastsOut.length === 0) throw new Error('AI_EMPTY_FORECAST');
   } catch (_) {
     // Fallback deterministik apabila FastAPI AI service tidak aktif
     const moriStok = mori ? mori.stok_saat_ini : 62;
@@ -300,19 +261,6 @@ async function listInsights() {
   return aiRepo.listAiInsights(10);
 }
 
-function validateWeeklyInsightPayload(result, metrics) {
-  const isi = result?.isi_json;
-  if (!isi || typeof isi !== 'object') return false;
-  const requiredKeys = ['ringkasan', 'sorotan', 'risiko', 'rekomendasi'];
-  const allFilled = requiredKeys.every((k) => typeof isi[k] === 'string' && isi[k].trim().length >= 8);
-  if (!allFilled) return false;
-  if (Number(metrics?.omzet || 0) > 0) {
-    const combined = requiredKeys.map((k) => isi[k]).join(' ');
-    if (!/\d/.test(combined)) return false;
-  }
-  return true;
-}
-
 function buildDeterministicWeeklyFallback(periode, metrics) {
   const stokText =
     metrics.stok_menipis.length > 0 ? metrics.stok_menipis.join(', ') : 'tidak ada bahan kritis';
@@ -324,12 +272,17 @@ function buildDeterministicWeeklyFallback(periode, metrics) {
     insight_status: 'fallback',
     isi_json: {
       ringkasan: `Pada ${periode}, omzet tercatat ${formatRp(metrics.omzet)} dari ${metrics.jumlah_transaksi} transaksi dengan total HPP ${formatRp(metrics.total_hpp)} dan laba bersih ${formatRp(metrics.laba_bersih)}.`,
-      sorotan: `Laba kotor mencapai ${formatRp(metrics.laba_kotor)} (margin ${metrics.margin_persen}%) dengan kontribusi utama ${metrics.produk_terlaris} serta kas masuk diterima ${formatRp(metrics.kas_masuk_diterima)}.`,
-      risiko: `Ada ${metrics.transaksi_dp_belum_lunas} transaksi berstatus DP/Belum Bayar (${formatRp(metrics.piutang_tertunda)} tertunda) dan pantauan bahan menipis: ${stokText}.`,
-      rekomendasi:
+      sorotan: [
+        `Laba kotor mencapai ${formatRp(metrics.laba_kotor)} (margin ${metrics.margin_persen}%) dengan kontribusi utama ${metrics.produk_terlaris} serta kas masuk diterima ${formatRp(metrics.kas_masuk_diterima)}.`,
+      ],
+      risiko: [
+        `Ada ${metrics.transaksi_dp_belum_lunas} transaksi berstatus DP/Belum Bayar (${formatRp(metrics.piutang_tertunda)} tertunda) dan pantauan bahan menipis: ${stokText}.`,
+      ],
+      rekomendasi: [
         metrics.stok_menipis.length > 0
           ? `Prioritaskan pemesanan ${stokText} serta tindak lanjuti pelunasan piutang DP minggu ini.`
           : 'Pertahankan margin B2G minimal 28% dan perbarui resep HPP jika ada kenaikan harga bahan.',
+      ],
     },
   };
 }
@@ -339,28 +292,20 @@ async function generateWeeklyInsight({ periode, data_origin }) {
   let result;
 
   try {
-    result = await postToAiService(
-      '/insights/generate',
-      {
-        periode,
-        omzet: metrics.omzet,
-        total_hpp: metrics.total_hpp,
-        total_pengeluaran: metrics.total_pengeluaran,
-        laba_kotor: metrics.laba_kotor,
-        laba_bersih: metrics.laba_bersih,
-        kas_masuk_diterima: metrics.kas_masuk_diterima,
-        piutang_tertunda: metrics.piutang_tertunda,
-        margin_persen: metrics.margin_persen,
-        jumlah_transaksi: metrics.jumlah_transaksi,
-        transaksi_dp_belum_lunas: metrics.transaksi_dp_belum_lunas,
-        stok_menipis: metrics.stok_menipis,
-        produk_terlaris: metrics.produk_terlaris,
-      },
-      Math.max(15000, env.aiTimeoutMs),
-    );
-    if (!validateWeeklyInsightPayload(result, metrics)) {
-      result = buildDeterministicWeeklyFallback(periode, metrics);
+    const data = await computeClient.generateInsight({ periode, metrics });
+    const isiJson = data?.isi_json;
+    if (!isiJson || typeof isiJson !== 'object') {
+      throw new Error('AI_EMPTY_INSIGHT');
     }
+    const isFallback = Boolean(data?.is_fallback) || data?.status === 'fallback';
+    result = {
+      judul: isFallback ? 'Ringkasan otomatis tanpa AI' : 'Ringkasan AI Advisor Mingguan',
+      periode,
+      prompt_version: 'azrya-weekly-v3',
+      is_fallback: isFallback,
+      insight_status: isFallback ? 'fallback' : 'success',
+      isi_json: isiJson,
+    };
   } catch (_) {
     result = buildDeterministicWeeklyFallback(periode, metrics);
   }
@@ -384,11 +329,17 @@ async function askFinancialAssistant(pertanyaan, userId) {
   let aiChat;
 
   try {
-    aiChat = await postToAiService(
-      '/chat',
-      { pertanyaan, context_metrics: contextMetrics },
-      Math.max(15000, env.aiTimeoutMs),
-    );
+    const data = await computeClient.chat({
+      pertanyaan,
+      konteks: contextMetrics,
+    });
+    aiChat = {
+      intent_terdeteksi: data?.intent || 'panduan_aplikasi',
+      jawaban: data?.jawaban || '',
+      sumber_rag: data?.sumber_rag || 'Asisten Azrya Batik',
+      ditolak_luar_konteks: Boolean(data?.ditolak_luar_konteks),
+    };
+    if (!aiChat.jawaban) throw new Error('AI_EMPTY_CHAT');
   } catch (_) {
     const q = pertanyaan.toLowerCase();
     const outOfContext = [
@@ -459,4 +410,5 @@ module.exports = {
   generateWeeklyInsight,
   listChatHistory,
   askFinancialAssistant,
+  buildLiveContextMetrics,
 };

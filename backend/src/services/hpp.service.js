@@ -2,8 +2,22 @@ const crypto = require('crypto');
 const hppRepo = require('../repositories/hpp.repo');
 const materialRepo = require('../repositories/material.repo');
 const productRepo = require('../repositories/product.repo');
+const cache = require('./cache.service');
 const { calculateHpp } = require('../utils/hppCalculator');
 const { AppError } = require('../utils/response');
+
+const DUPLICATE_RECIPE_MESSAGE =
+  'Produk ini sudah terhubung ke resep lain. Pilih produk lain atau perbarui resep yang ada.';
+
+// CACHE-04: invalidasi setelah COMMIT, fail-open bila Redis mati (simpan resep tetap sukses).
+async function invalidateProductsListCache() {
+  try {
+    const removed = await cache.invalidatePattern('products:list:*');
+    return Number(removed || 0);
+  } catch (_) {
+    return 0;
+  }
+}
 
 async function resolveItemsWithWma(items) {
   const allMaterials = await materialRepo.listMaterials();
@@ -38,10 +52,16 @@ async function listRecipes() {
 async function previewHppCalculation(payload) {
   const resolvedItems = await resolveItemsWithWma(payload.items);
   try {
-    return calculateHpp({
+    const calc = calculateHpp({
       ...payload,
       items: resolvedItems,
     });
+    // Kontrak §3.7: `{ hpp_unit, harga_saran, breakdown: { bb, tkl, bop } }` (breakdown tetap memuat rincian lengkap).
+    return {
+      hpp_unit: calc.hpp_unit,
+      harga_saran: calc.harga_saran,
+      breakdown: calc,
+    };
   } catch (err) {
     throw new AppError(err.message, 'VALIDATION_ERROR', 400);
   }
@@ -51,6 +71,15 @@ async function saveRecipe(payload) {
   const product = await productRepo.findProductById(payload.product_id);
   if (!product) {
     throw new AppError('Produk tujuan untuk resep HPP tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+
+  // 1 produk = 1 resep (cegah 409 dari constraint, sekaligus pesan yang mengarahkan ke UC-H03).
+  const existingRecipe = await hppRepo.findRecipeByProductId(payload.product_id);
+  if (existingRecipe) {
+    throw new AppError(DUPLICATE_RECIPE_MESSAGE, 'CONFLICT', 409, {
+      dependency: 'hpp_recipes',
+      recipe_id: existingRecipe.id,
+    });
   }
 
   const resolvedItems = await resolveItemsWithWma(payload.items);
@@ -99,14 +128,11 @@ async function saveRecipe(payload) {
 
   try {
     const saved = await hppRepo.createRecipe(recipePayload, itemRows);
+    await invalidateProductsListCache();
     return { recipe: saved, breakdown: calc };
   } catch (err) {
     if (err && (err.errno === 1062 || err.code === 'ER_DUP_ENTRY' || err.code === '23505')) {
-      throw new AppError(
-        'Produk katalog tujuan sudah terhubung ke resep HPP lain. Pilih produk lain atau perbarui resep yang sudah ada.',
-        'CONFLICT',
-        409,
-      );
+      throw new AppError(DUPLICATE_RECIPE_MESSAGE, 'CONFLICT', 409);
     }
     throw err;
   }
@@ -120,6 +146,13 @@ async function updateRecipe(id, payload) {
   const product = await productRepo.findProductById(payload.product_id);
   if (!product) {
     throw new AppError('Produk tujuan untuk resep HPP tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  const conflictingRecipe = await hppRepo.findRecipeByProductId(payload.product_id);
+  if (conflictingRecipe && conflictingRecipe.id !== id) {
+    throw new AppError(DUPLICATE_RECIPE_MESSAGE, 'CONFLICT', 409, {
+      dependency: 'hpp_recipes',
+      recipe_id: conflictingRecipe.id,
+    });
   }
   const resolvedItems = await resolveItemsWithWma(payload.items);
   if (resolvedItems.some((it) => !it.material_id)) {
@@ -160,14 +193,11 @@ async function updateRecipe(id, payload) {
 
   try {
     const updated = await hppRepo.updateRecipe(id, recipePayload, itemRows);
+    await invalidateProductsListCache();
     return { recipe: updated, breakdown: calc };
   } catch (err) {
     if (err && (err.errno === 1062 || err.code === 'ER_DUP_ENTRY' || err.code === '23505')) {
-      throw new AppError(
-        'Produk katalog tujuan sudah terhubung ke resep HPP lain. Pilih produk lain atau perbarui resep yang sudah ada.',
-        'CONFLICT',
-        409,
-      );
+      throw new AppError(DUPLICATE_RECIPE_MESSAGE, 'CONFLICT', 409);
     }
     throw err;
   }
@@ -187,6 +217,7 @@ async function deleteRecipe(id) {
     throw new AppError('Resep HPP tidak ditemukan.', 'NOT_FOUND', 404);
   }
   await hppRepo.deleteRecipeAtomic(id);
+  await invalidateProductsListCache();
   return {
     deleted_id: id,
     nama_resep: existing.nama_resep,

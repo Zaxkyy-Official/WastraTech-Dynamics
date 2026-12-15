@@ -1,0 +1,16 @@
+[Unit]
+Description=Azrya Batik PostgreSQL daily backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+# DATABASE_URL dibaca dari backend/.env (chmod 600); PGPASSFILE=/root/.pgpass.
+EnvironmentFile=/opt/azrya/backend/.env
+Environment=PGPASSFILE=/root/.pgpass
+Environment=BACKUP_DIR=/var/backups/azrya
+Environment=RETENTION_DAYS=14
+ExecStart=/opt/azrya/deploy/scripts/backup-pg.sh
+NoNewPrivileges=true
+PrivateTmp=true

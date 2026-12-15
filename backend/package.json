@@ -1,28 +1,39 @@
 {
   "name": "azrya-batik-backend",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Backend REST API (/api/v1/) untuk Azrya Batik ERP Platform (WastraTech Dynamics)",
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test tests/integration.test.js",
-    "seed:users": "node scripts/seed-users.js"
+    "test": "node --test --test-concurrency=1 tests/integration.test.js tests/hardening.test.js tests/kpi-regression.test.js tests/users.test.js tests/auth-password.test.js tests/sales-returns.test.js tests/transaction-payments.test.js tests/stock-alerts.test.js tests/audit-trail.test.js tests/dashboard-period-wib.test.js",
+    "test:chaos": "node --test tests/chaos.test.js",
+    "seed:users": "node scripts/seed-users.js",
+    "db:migrate": "node database/migrate.js up",
+    "db:migrate:down": "node database/migrate.js down",
+    "db:migrate:status": "node database/migrate.js status",
+    "db:seed": "node database/seeds/seed.js",
+    "db:reset": "node database/migrate.js reset && node database/migrate.js up && node database/seeds/seed.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "axios": "^1.7.9",
     "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
+    "ioredis": "^6.1.1",
     "joi": "^17.13.3",
+    "joi-to-swagger": "^6.2.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
-    "mysql2": "^3.11.5",
     "pg": "^8.13.1",
+    "sharp": "^0.35.6",
     "swagger-ui-express": "^5.0.1",
     "xlsx": "^0.18.5"
   }

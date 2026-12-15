@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const dashboardController = require('../controllers/dashboard.controller');
 const { authenticate, requireRole } = require('../middleware/auth');
+const { importRateLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 const upload = multer({
@@ -14,6 +15,7 @@ router.post(
   '/upload-data',
   authenticate,
   requireRole('owner'),
+  importRateLimiter,
   upload.single('file'),
   dashboardController.uploadData,
 );

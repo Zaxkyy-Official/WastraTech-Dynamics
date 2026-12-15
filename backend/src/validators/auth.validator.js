@@ -14,4 +14,21 @@ const loginSchema = Joi.object({
   }),
 });
 
-module.exports = { loginSchema };
+const changePasswordSchema = Joi.object({
+  current_password: Joi.string().min(1).max(128).required().messages({
+    'string.max': 'Kata sandi maksimal 128 karakter.',
+    'string.empty': 'Kata sandi lama wajib diisi.',
+    'any.required': 'Kata sandi lama wajib diisi.',
+  }),
+  new_password: Joi.string().min(10).max(128).required().messages({
+    'string.min': 'Kata sandi minimal 10 karakter.',
+    'string.max': 'Kata sandi maksimal 128 karakter.',
+    'string.empty': 'Kata sandi baru wajib diisi.',
+    'any.required': 'Kata sandi baru wajib diisi.',
+  }),
+  confirm_password: Joi.string().max(128).optional().messages({
+    'string.max': 'Kata sandi maksimal 128 karakter.',
+  }),
+});
+
+module.exports = { loginSchema, changePasswordSchema };

@@ -1,10 +1,43 @@
 const materialService = require('../services/material.service');
 const { sendSuccess } = require('../utils/response');
 
+function paginationMeta({ page, limit, total }) {
+  return { page, limit, total, total_pages: limit > 0 ? Math.ceil(total / limit) : 0 };
+}
+
 async function list(req, res, next) {
   try {
-    const materials = await materialService.getMaterials();
-    return sendSuccess(res, { materials }, 'Daftar bahan baku berhasil dimuat.');
+    const { items, page, limit, total } = await materialService.getMaterialsPage(
+      req.validatedQuery || req.query,
+    );
+    return sendSuccess(
+      res,
+      { materials: items },
+      'Daftar bahan baku berhasil dimuat.',
+      200,
+      'OK',
+      { pagination: paginationMeta({ page, limit, total }) },
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/** UC-F05: ringkasan alert stok bahan (view SQL, owner-only). */
+async function stockAlerts(req, res, next) {
+  try {
+    const items = await materialService.getStockAlerts();
+    const criticalCount = items.filter((item) => item.status_stok === 'Habis').length;
+    return sendSuccess(
+      res,
+      {
+        total_alerts: items.length,
+        critical_count: criticalCount,
+        low_count: items.length - criticalCount,
+        items,
+      },
+      'Notifikasi stok bahan berhasil dimuat.',
+    );
   } catch (err) {
     return next(err);
   }
@@ -30,8 +63,18 @@ async function update(req, res, next) {
 
 async function listPrices(req, res, next) {
   try {
-    const prices = await materialService.getMaterialPrices(req.query);
-    return sendSuccess(res, { prices }, 'Riwayat harga bahan baku berhasil dimuat.');
+    // Rute kanonik /materials/:id/prices: filter material_id dari param, bukan hanya query.
+    const filters = { ...(req.validatedQuery || req.query) };
+    if (req.params?.id) filters.material_id = req.params.id;
+    const { items, page, limit, total } = await materialService.getMaterialPricesPage(filters);
+    return sendSuccess(
+      res,
+      { prices: items },
+      'Riwayat harga bahan baku berhasil dimuat.',
+      200,
+      'OK',
+      { pagination: paginationMeta({ page, limit, total }) },
+    );
   } catch (err) {
     return next(err);
   }
@@ -103,6 +146,7 @@ async function removePrice(req, res, next) {
 
 module.exports = {
   list,
+  stockAlerts,
   detail,
   create,
   update,

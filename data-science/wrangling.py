@@ -1,4 +1,9 @@
-"""Pipeline wrangling data transaksi dan pengeluaran Azrya Batik berbasis Pandas."""
+"""Pipeline wrangling data transaksi dan pengeluaran Azrya Batik berbasis Pandas.
+
+Catatan penempatan (T-F8A-03): runtime `/internal/v1/wrangle` memakai satu sumber
+`ai-service/app/engines/wrangling.py` (tanpa pandas). File ini tetap di
+`data-science/` sebagai alat analitik offline (M-10) dan tidak dipanggil runtime.
+"""
 
 import re
 from pathlib import Path

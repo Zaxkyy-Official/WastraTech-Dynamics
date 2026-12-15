@@ -1,20 +1,35 @@
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
 const productService = require('../services/product.service');
-const { AppError, sendSuccess } = require('../utils/response');
+const cache = require('../services/cache.service');
+const { sendSuccess } = require('../utils/response');
 
-const ALLOWED_IMAGE_MIME = {
-  'image/jpeg': '.jpg',
-  'image/jpg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-};
+const PRODUCTS_LIST_TTL_SECONDS = 60;
+
+function paginationMeta({ page, limit, total }) {
+  return { page, limit, total, total_pages: limit > 0 ? Math.ceil(total / limit) : 0 };
+}
 
 async function list(req, res, next) {
   try {
-    const products = await productService.getProducts(req.query);
-    return sendSuccess(res, { products }, 'Daftar produk katalog berhasil dimuat.');
+    const filters = req.validatedQuery || req.query;
+    // CACHE-01: authenticate sudah berjalan di route; CACHE-05: key dari whitelist tervalidasi.
+    const cacheKey = cache.cacheKeys.productsList({
+      role: req.user?.role,
+      userId: req.user?.id,
+      filters,
+    });
+    const { items, page, limit, total } = await cache.getOrSet(
+      cacheKey,
+      PRODUCTS_LIST_TTL_SECONDS,
+      () => productService.getProductsPage(filters),
+    );
+    return sendSuccess(
+      res,
+      { products: items },
+      'Daftar produk katalog berhasil dimuat.',
+      200,
+      'OK',
+      { pagination: paginationMeta({ page, limit, total }) },
+    );
   } catch (err) {
     return next(err);
   }
@@ -22,25 +37,14 @@ async function list(req, res, next) {
 
 async function uploadImage(req, res, next) {
   try {
-    if (!req.file) {
-      throw new AppError('Pilih berkas gambar produk (JPG, PNG, atau WEBP) terlebih dahulu.', 'VALIDATION_ERROR', 400);
-    }
-    const mime = String(req.file.mimetype || '').toLowerCase();
-    const ext = ALLOWED_IMAGE_MIME[mime];
-    if (!ext) {
-      throw new AppError('Format gambar produk tidak didukung. Gunakan JPG, PNG, atau WEBP.', 'VALIDATION_ERROR', 400);
-    }
-    const uploadDir = path.resolve(__dirname, '../../uploads/products');
-    await fs.promises.mkdir(uploadDir, { recursive: true });
-    const filename = `${crypto.randomUUID()}${ext}`;
-    await fs.promises.writeFile(path.join(uploadDir, filename), req.file.buffer);
+    const uploaded = await productService.uploadImage(req.file);
     return sendSuccess(
       res,
       {
-        image_url: `/uploads/products/${filename}`,
-        filename,
-        mime_type: mime,
-        size_bytes: req.file.size,
+        image_url: uploaded.image_url,
+        image_key: uploaded.image_key,
+        mime_type: uploaded.mime_type,
+        size_bytes: uploaded.size_bytes,
       },
       'Gambar produk berhasil diunggah.',
       201,
