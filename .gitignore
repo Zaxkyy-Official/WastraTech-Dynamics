@@ -1,16 +1,45 @@
-# Rahasia & Konfigurasi Lingkungan Lokal
+# Rahasia, Kredensial & Konfigurasi Lingkungan Lokal
 .env
 .env.*
 !.env.example
+!**/.env.example
 *.local
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.crt
+*.cer
+*.der
+id_rsa
+id_ed25519
+credentials.json
+*service-account*.json
+*service_account*.json
+*.secrets.json
+secrets/
+.secrets/
+cookies.txt
+*.cookie
+.npmrc
+
+# Backup & Dump Database Sensitif
+*.dump
+*.bak
+*.backup
+*.sql.gz
+*.sqlite
+*.sqlite3
+backups/
+pg_backup/
 
 # Dependensi & Hasil Build Node.js (Frontend / Backend)
 node_modules/
 dist/
 build/
 coverage/
+*.log
 npm-debug.log*
 
 # Lingkungan Virtual & Cache Python (AI Service / Data Science)
@@ -27,6 +56,10 @@ __pycache__/
 # File Unggahan Lokal & Artefak Sementara
 backend/uploads/*
 !backend/uploads/.gitkeep
+# Bukti nota privat (H-04): object storage lokal tidak boleh ikut repo/statis publik
+backend/private-uploads/
+inspect-tmp.*
+smoke-*.png
 *_BACKUP.xlsx
 ~$*.xlsx
 .DS_Store

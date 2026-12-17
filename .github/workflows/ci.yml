@@ -1,0 +1,123 @@
+name: CI Kontrak 4 Sisi
+
+on:
+  push:
+    branches: [main, master, 'feature/**', 'claude/**']
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract-and-tests:
+    name: Contract, Backend, AI, HPP Parity, Frontend Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: azrya_app
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: azrya_batik
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U azrya_app -d azrya_batik"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      # Kredensial DUMMY khusus CI (bukan secret produksi).
+      DATABASE_URL: postgresql://azrya_app:ci_password@127.0.0.1:5432/azrya_batik
+      PG_SSL: 'false'
+      REDIS_URL: redis://127.0.0.1:6379/0
+      JWT_SECRET: ci_jwt_secret_0123456789_abcdefghijklmnop
+      CORS_ORIGIN: http://localhost:5173
+      COMPUTE_SERVICE_URL: http://127.0.0.1:8000
+      COMPUTE_ENABLED: 'true'
+      INTERNAL_API_TOKEN: ci_internal_token_dummy_16
+      STORAGE_DRIVER: local
+      SEED_OWNER_EMAIL: owner.ci@azryabatik.local
+      SEED_OWNER_PASSWORD: CiOwnerPass123!
+      SEED_CASHIER_EMAIL: cashier.ci@azryabatik.local
+      SEED_CASHIER_PASSWORD: CiCashierPass123!
+      # AI service: tanpa API key produksi, pakai fallback deterministik.
+      LLM_API_KEY: ''
+      GEMINI_API_KEY: ''
+      INTERNAL_API_TOKEN_AI: ci_internal_token_dummy_16
+      PYTHONUTF8: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cache npm (backend & frontend lockfile)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            backend/node_modules
+            frontend/node_modules
+          key: ${{ runner.os }}-npm-${{ hashFiles('backend/package-lock.json', 'frontend/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-npm-
+
+      - name: Install dependencies (npm ci)
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix frontend
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r ai-service/requirements.txt -r data-science/requirements.txt
+
+      - name: Migrate & seed database
+        working-directory: backend
+        run: |
+          node database/migrate.js up
+          node database/seeds/seed.js
+
+      - name: OpenAPI check (gagal jika tipe FE drift)
+        run: npm run openapi:check
+
+      - name: Contract test (10 publik + 5 internal + 4 sisi)
+        run: npm run test:contract
+
+      - name: Backend integration tests
+        run: npm --prefix backend test
+
+      - name: AI service tests
+        run: pytest ai-service/tests -q
+
+      - name: HPP golden & parity
+        run: |
+          pytest data-science/golden_test_hpp.py -q
+          node --test backend/tests/hpp-parity.test.js
+
+      - name: Frontend build
+        run: npm --prefix frontend run build

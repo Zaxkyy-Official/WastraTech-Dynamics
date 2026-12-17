@@ -99,15 +99,18 @@ async function main() {
   const { dbClient, query, closePools } = require('../src/config/db');
   try {
     for (const acc of accounts) {
-      const existingByEmail = await query('SELECT id FROM users WHERE email = ? LIMIT 1', [
-        acc.email,
-      ]);
+      const existingByEmail = await query(
+        dbClient === 'postgres'
+          ? 'SELECT id FROM users WHERE email = $1 LIMIT 1'
+          : 'SELECT id FROM users WHERE email = ? LIMIT 1',
+        [acc.email],
+      );
       const targetId = existingByEmail.rows[0]?.id || acc.id;
 
       if (dbClient === 'postgres') {
         await query(
           `INSERT INTO public.users (id, nama, email, password_hash, role, is_active)
-           VALUES (?, ?, ?, ?, ?, TRUE)
+           VALUES ($1, $2, $3, $4, $5, TRUE)
            ON CONFLICT (id) DO UPDATE
              SET nama = EXCLUDED.nama,
                  email = EXCLUDED.email,

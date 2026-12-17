@@ -1,4 +1,8 @@
 const { query, withTransaction } = require('../config/db');
+const {
+  buildOrderBy: buildSharedOrderBy,
+  normalizePagination: normalizeSharedPagination,
+} = require('../utils/pagination');
 
 function mapMaterial(row) {
   const stok = Number(row.stok_saat_ini || 0);
@@ -38,22 +42,108 @@ function mapPriceRow(row) {
   };
 }
 
-async function listMaterials() {
-  const { rows } = await query(
-    `SELECT id, kode_bahan, nama, kategori_bahan, satuan, stok_saat_ini, stok_minimum,
+// K9: hanya kolom di whitelist ini yang boleh masuk ORDER BY.
+const MATERIAL_SORT_COLUMNS = Object.freeze({
+  kode_bahan: 'kode_bahan',
+  nama: 'nama',
+  kategori_bahan: 'kategori_bahan',
+  stok_saat_ini: 'stok_saat_ini',
+  harga_rata_rata_tertimbang: 'harga_rata_rata_tertimbang',
+  created_at: 'created_at',
+  updated_at: 'updated_at',
+});
+
+const MATERIAL_SORT_FIELDS = Object.freeze(Object.keys(MATERIAL_SORT_COLUMNS));
+const DEFAULT_ORDER_BY = 'kategori_bahan ASC, nama ASC';
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 200;
+
+const MATERIAL_SELECT = `
+     SELECT id, kode_bahan, nama, kategori_bahan, satuan, stok_saat_ini, stok_minimum,
             harga_rata_rata_tertimbang, data_origin, created_at, updated_at
-     FROM materials
-     ORDER BY kategori_bahan ASC, nama ASC`,
-  );
+     FROM materials`;
+
+function buildFilters({ kategori_bahan: kategoriBahan, q, stok } = {}) {
+  const conditions = [];
+  const params = [];
+
+  if (kategoriBahan && kategoriBahan !== 'Semua Kategori') {
+    params.push(kategoriBahan);
+    conditions.push(`kategori_bahan = $${params.length}`);
+  }
+
+  const keyword = String(q || '').trim();
+  if (keyword) {
+    params.push(`%${keyword}%`);
+    conditions.push(`(kode_bahan ILIKE $${params.length} OR nama ILIKE $${params.length})`);
+  }
+
+  if (stok === 'habis') conditions.push('stok_saat_ini <= 0');
+  else if (stok === 'menipis') conditions.push('stok_saat_ini <= stok_minimum');
+  else if (stok === 'aman') conditions.push('stok_saat_ini > stok_minimum');
+
+  return { whereSql: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
+}
+
+// Field di luar whitelist diabaikan di sini; service yang menolak nilai tak dikenal dengan 400 (K9).
+const buildOrderBy = (sort) => buildSharedOrderBy(sort, MATERIAL_SORT_COLUMNS, DEFAULT_ORDER_BY);
+
+const normalizePagination = (filters) =>
+  normalizeSharedPagination(filters, { defaultLimit: DEFAULT_LIMIT, maxLimit: MAX_LIMIT });
+
+async function listMaterials(filters = {}) {
+  const { whereSql, params } = buildFilters(filters);
+  const { rows } = await query(`${MATERIAL_SELECT} ${whereSql} ORDER BY ${buildOrderBy(filters.sort)}`, params);
   return rows.map(mapMaterial);
+}
+
+// Pagination: `total` dihitung terpisah dari baris halaman (DATABASE §5 pola query).
+async function listMaterialsPage(filters = {}) {
+  const { page, limit } = normalizePagination(filters);
+  const { whereSql, params } = buildFilters(filters);
+  const offset = (page - 1) * limit;
+
+  const [listResult, countResult] = await Promise.all([
+    query(
+      `${MATERIAL_SELECT} ${whereSql}
+       ORDER BY ${buildOrderBy(filters.sort)}
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, offset],
+    ),
+    query(`SELECT COUNT(*)::int AS total FROM materials ${whereSql}`, params),
+  ]);
+
+  return {
+    items: listResult.rows.map(mapMaterial),
+    total: Number(countResult.rows[0]?.total || 0),
+    page,
+    limit,
+  };
 }
 
 async function findMaterialById(id) {
   const { rows } = await query(
     `SELECT id, kode_bahan, nama, kategori_bahan, satuan, stok_saat_ini, stok_minimum,
             harga_rata_rata_tertimbang, data_origin, created_at, updated_at
-     FROM materials WHERE id = ? LIMIT 1`,
+     FROM materials WHERE id = $1 LIMIT 1`,
     [id],
+  );
+  return rows[0] ? mapMaterial(rows[0]) : null;
+}
+
+// Cek duplikat case-insensitive tanpa memuat seluruh master bahan.
+async function findMaterialByKode(kode, excludeId = null) {
+  const params = [kode];
+  let excludeSql = '';
+  if (excludeId) {
+    params.push(excludeId);
+    excludeSql = 'AND id <> $2';
+  }
+  const { rows } = await query(
+    `SELECT id, kode_bahan, nama, kategori_bahan, satuan, stok_saat_ini, stok_minimum,
+            harga_rata_rata_tertimbang, data_origin, created_at, updated_at
+     FROM materials WHERE LOWER(kode_bahan) = LOWER($1) ${excludeSql} LIMIT 1`,
+    params,
   );
   return rows[0] ? mapMaterial(rows[0]) : null;
 }
@@ -91,7 +181,7 @@ async function createMaterialInTx(executor, payload) {
   await exec.query(
     `INSERT INTO materials (
       id, kode_bahan, nama, kategori_bahan, satuan, stok_saat_ini, stok_minimum, harga_rata_rata_tertimbang, data_origin
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       payload.id,
       payload.kode_bahan,
@@ -107,7 +197,7 @@ async function createMaterialInTx(executor, payload) {
   const { rows } = await exec.query(
     `SELECT id, kode_bahan, nama, kategori_bahan, satuan, stok_saat_ini, stok_minimum,
             harga_rata_rata_tertimbang, data_origin, created_at, updated_at
-     FROM materials WHERE id = ? LIMIT 1`,
+     FROM materials WHERE id = $1 LIMIT 1`,
     [payload.id],
   );
   return rows[0] ? mapMaterial(rows[0]) : null;
@@ -146,7 +236,7 @@ async function createMaterial(payload) {
   await query(
     `INSERT INTO materials (
       id, kode_bahan, nama, kategori_bahan, satuan, stok_saat_ini, stok_minimum, harga_rata_rata_tertimbang, data_origin
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       payload.id,
       payload.kode_bahan,
@@ -176,21 +266,38 @@ async function updateMaterial(id, fields) {
   const params = [];
   for (const key of allowed) {
     if (fields[key] !== undefined) {
-      sets.push(`${key} = ?`);
       params.push(fields[key]);
+      sets.push(`${key} = $${params.length}`);
     }
   }
   if (sets.length === 0) return findMaterialById(id);
   params.push(id);
-  await query(`UPDATE materials SET ${sets.join(', ')} WHERE id = ?`, params);
+  await query(`UPDATE materials SET ${sets.join(', ')} WHERE id = $${params.length}`, params);
   return findMaterialById(id);
+}
+
+// Dipanggil service di dalam transaksi harga beli (UC-M08/M09) agar SQL tetap di lapisan repo.
+async function updateMaterialWma(executor, materialId, wma) {
+  const exec = executor || { query };
+  await exec.query('UPDATE materials SET harga_rata_rata_tertimbang = $1 WHERE id = $2', [
+    wma,
+    materialId,
+  ]);
+}
+
+async function updateMaterialStockAndWma(executor, materialId, wma, stok) {
+  const exec = executor || { query };
+  await exec.query(
+    'UPDATE materials SET harga_rata_rata_tertimbang = $1, stok_saat_ini = $2 WHERE id = $3',
+    [wma, stok, materialId],
+  );
 }
 
 async function listMaterialPrices({ material_id } = {}) {
   const params = [];
   let whereSql = '';
   if (material_id) {
-    whereSql = 'WHERE mp.material_id = ?';
+    whereSql = 'WHERE mp.material_id = $1';
     params.push(material_id);
   }
   const { rows } = await query(
@@ -216,7 +323,7 @@ async function findMaterialPriceById(priceId) {
      FROM material_prices mp
      JOIN materials m ON m.id = mp.material_id
      LEFT JOIN expenses e ON e.id = mp.expense_id
-     WHERE mp.id = ?
+     WHERE mp.id = $1
      LIMIT 1`,
     [priceId],
   );
@@ -229,7 +336,7 @@ async function findMaterialLinkedRecipes(materialId) {
      FROM hpp_recipe_items hri
      JOIN hpp_recipes r ON r.id = hri.recipe_id
      JOIN products p ON p.id = r.product_id
-     WHERE hri.material_id = ?
+     WHERE hri.material_id = $1
      ORDER BY r.nama_resep ASC`,
     [materialId],
   );
@@ -243,8 +350,8 @@ async function findMaterialLinkedRecipes(materialId) {
 async function deleteMaterial(id) {
   let deleted = 0;
   await withTransaction(async (tx) => {
-    await tx.query('DELETE FROM material_prices WHERE material_id = ?', [id]);
-    const { rowCount } = await tx.query('DELETE FROM materials WHERE id = ?', [id]);
+    await tx.query('DELETE FROM material_prices WHERE material_id = $1', [id]);
+    const { rowCount } = await tx.query('DELETE FROM materials WHERE id = $1', [id]);
     deleted = rowCount;
   });
   return deleted;
@@ -257,19 +364,19 @@ async function updateMaterialPrice(executor, priceId, fields) {
   const params = [];
   for (const key of allowed) {
     if (fields[key] !== undefined) {
-      sets.push(`${key} = ?`);
       params.push(fields[key]);
+      sets.push(`${key} = $${params.length}`);
     }
   }
   if (sets.length === 0) return findMaterialPriceById(priceId);
   params.push(priceId);
-  await exec.query(`UPDATE material_prices SET ${sets.join(', ')} WHERE id = ?`, params);
+  await exec.query(`UPDATE material_prices SET ${sets.join(', ')} WHERE id = $${params.length}`, params);
   return findMaterialPriceById(priceId);
 }
 
 async function deleteMaterialPrice(executor, priceId) {
   const exec = executor || { query };
-  const { rowCount } = await exec.query('DELETE FROM material_prices WHERE id = ?', [priceId]);
+  const { rowCount } = await exec.query('DELETE FROM material_prices WHERE id = $1', [priceId]);
   return rowCount;
 }
 
@@ -277,7 +384,7 @@ async function insertMaterialPrice(executor, payload) {
   const exec = executor || { query };
   await exec.query(
     `INSERT INTO material_prices (id, material_id, expense_id, tanggal, harga_per_satuan, qty_beli, sumber, data_origin)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
       payload.id,
       payload.material_id,
@@ -296,7 +403,7 @@ async function getMaterialPurchaseHistory(executor, materialId) {
   const { rows } = await exec.query(
     `SELECT harga_per_satuan, qty_beli
      FROM material_prices
-     WHERE material_id = ?
+     WHERE material_id = $1
      ORDER BY tanggal DESC
      LIMIT 20`,
     [materialId],
@@ -307,14 +414,44 @@ async function getMaterialPurchaseHistory(executor, materialId) {
   }));
 }
 
+/** UC-F05: baca view `v_material_stock_alerts` (security_invoker) — ambang stok tetap di SQL. */
+async function listStockAlerts() {
+  const { rows } = await query(
+    `SELECT id, kode_bahan, nama, kategori_bahan, satuan, stok_saat_ini, stok_minimum,
+            harga_rata_rata_tertimbang, status_stok
+       FROM v_material_stock_alerts
+      WHERE status_stok = $1
+      ORDER BY (stok_saat_ini <= 0) DESC, (stok_minimum - stok_saat_ini) DESC, nama ASC`,
+    ['STOK_MENIPIS'],
+  );
+  return rows.map((row) => {
+    const stok = Number(row.stok_saat_ini || 0);
+    return {
+      material_id: row.id,
+      kode_bahan: row.kode_bahan,
+      nama: row.nama,
+      kategori_bahan: row.kategori_bahan,
+      satuan: row.satuan,
+      stok_saat_ini: stok,
+      stok_minimum: Number(row.stok_minimum || 0),
+      // 'Habis' hanya saat stok 0; ambang "menipis" tetap milik view (tidak diduplikasi FE).
+      status_stok: stok <= 0 ? 'Habis' : 'Stok Menipis',
+    };
+  });
+}
+
 module.exports = {
   listMaterials,
+  listMaterialsPage,
   findMaterialById,
+  findMaterialByKode,
   findMaterialByNameFuzzy,
   createMaterial,
   createMaterialInTx,
   generateUniqueMaterialCode,
   updateMaterial,
+  updateMaterialWma,
+  updateMaterialStockAndWma,
   deleteMaterial,
   listMaterialPrices,
   findMaterialPriceById,
@@ -323,4 +460,6 @@ module.exports = {
   deleteMaterialPrice,
   findMaterialLinkedRecipes,
   getMaterialPurchaseHistory,
+  listStockAlerts,
+  MATERIAL_SORT_FIELDS,
 };

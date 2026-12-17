@@ -38,13 +38,13 @@ function mapRecipeRow(row, items = []) {
     updated_at: row.updated_at,
   };
 
-  const liveCalc =
-    mappedItems.length > 0
-      ? calculateHpp({
-          ...recipeBase,
-          items: mappedItems,
-        })
-      : null;
+  let liveCalc = null;
+  if (mappedItems.length > 0) {
+    liveCalc = calculateHpp({
+      ...recipeBase,
+      items: mappedItems,
+    });
+  }
 
   return {
     ...recipeBase,
@@ -84,7 +84,7 @@ async function findRecipeById(id) {
     `SELECT r.*, p.nama AS product_nama, p.kategori AS product_kategori
      FROM hpp_recipes r
      JOIN products p ON p.id = r.product_id
-     WHERE r.id = ?
+     WHERE r.id = $1
      LIMIT 1`,
     [id],
   );
@@ -94,12 +94,34 @@ async function findRecipeById(id) {
     `SELECT i.*, m.nama AS material_nama, m.satuan, m.harga_rata_rata_tertimbang
      FROM hpp_recipe_items i
      JOIN materials m ON m.id = i.material_id
-     WHERE i.recipe_id = ?
+     WHERE i.recipe_id = $1
      ORDER BY i.created_at ASC`,
     [id],
   );
 
   return mapRecipeRow(recipeRows[0], itemRows);
+}
+
+// Controlled denormalization (DATABASE §3.4): snapshot HPP produk mengikuti resep terbaru, di dalam transaksi yang sama.
+async function updateProductSnapshot(executor, productId, hppUnit, hargaSaran) {
+  const exec = executor || { query };
+  await exec.query(
+    `UPDATE products
+     SET hpp_unit_snapshot = $1, harga_saran_snapshot = $2
+     WHERE id = $3`,
+    [hppUnit, hargaSaran, productId],
+  );
+}
+
+async function findRecipeByProductId(productId) {
+  const { rows } = await query(
+    `SELECT id, product_id, nama_resep
+     FROM hpp_recipes
+     WHERE product_id = $1
+     LIMIT 1`,
+    [productId],
+  );
+  return rows[0] || null;
 }
 
 async function createRecipe(recipePayload, recipeItems) {
@@ -109,7 +131,7 @@ async function createRecipe(recipePayload, recipeItems) {
         id, product_id, nama_resep, yield_qty, m_target, m_canting, u_canting, u_warna, u_lorod,
         biaya_energi, biaya_kemasan, nilai_perolehan, nilai_sisa, umur_pakai, alokasi_alat,
         hpp_unit_snapshot, harga_saran_snapshot
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
       [
         recipePayload.id,
         recipePayload.product_id,
@@ -134,10 +156,17 @@ async function createRecipe(recipePayload, recipeItems) {
     for (const item of recipeItems) {
       await tx.query(
         `INSERT INTO hpp_recipe_items (id, recipe_id, material_id, pemakaian_qty, susut_persen, jumlah_celup)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         VALUES ($1, $2, $3, $4, $5, $6)`,
         [item.id, recipePayload.id, item.material_id, item.pemakaian_qty, item.susut_persen, item.jumlah_celup],
       );
     }
+
+    await updateProductSnapshot(
+      tx,
+      recipePayload.product_id,
+      recipePayload.hpp_unit_snapshot,
+      recipePayload.harga_saran_snapshot,
+    );
   });
 
   return findRecipeById(recipePayload.id);
@@ -147,11 +176,11 @@ async function updateRecipe(id, recipePayload, recipeItems) {
   await withTransaction(async (tx) => {
     await tx.query(
       `UPDATE hpp_recipes SET
-        product_id = ?, nama_resep = ?, yield_qty = ?, m_target = ?, m_canting = ?,
-        u_canting = ?, u_warna = ?, u_lorod = ?, biaya_energi = ?, biaya_kemasan = ?,
-        nilai_perolehan = ?, nilai_sisa = ?, umur_pakai = ?, alokasi_alat = ?,
-        hpp_unit_snapshot = ?, harga_saran_snapshot = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?`,
+        product_id = $1, nama_resep = $2, yield_qty = $3, m_target = $4, m_canting = $5,
+        u_canting = $6, u_warna = $7, u_lorod = $8, biaya_energi = $9, biaya_kemasan = $10,
+        nilai_perolehan = $11, nilai_sisa = $12, umur_pakai = $13, alokasi_alat = $14,
+        hpp_unit_snapshot = $15, harga_saran_snapshot = $16, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $17`,
       [
         recipePayload.product_id,
         recipePayload.nama_resep,
@@ -173,14 +202,21 @@ async function updateRecipe(id, recipePayload, recipeItems) {
       ],
     );
 
-    await tx.query('DELETE FROM hpp_recipe_items WHERE recipe_id = ?', [id]);
+    await tx.query('DELETE FROM hpp_recipe_items WHERE recipe_id = $1', [id]);
     for (const item of recipeItems) {
       await tx.query(
         `INSERT INTO hpp_recipe_items (id, recipe_id, material_id, pemakaian_qty, susut_persen, jumlah_celup)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         VALUES ($1, $2, $3, $4, $5, $6)`,
         [item.id, id, item.material_id, item.pemakaian_qty, item.susut_persen, item.jumlah_celup],
       );
     }
+
+    await updateProductSnapshot(
+      tx,
+      recipePayload.product_id,
+      recipePayload.hpp_unit_snapshot,
+      recipePayload.harga_saran_snapshot,
+    );
   });
 
   return findRecipeById(id);
@@ -191,7 +227,7 @@ async function syncRecipeSnapshotsForMaterials(executor, materialIds) {
   const uniqueMatIds = [...new Set(Array.from(materialIds || []).filter(Boolean))];
   if (uniqueMatIds.length === 0) return [];
 
-  const placeholders = uniqueMatIds.map(() => '?').join(', ');
+  const placeholders = uniqueMatIds.map((_, index) => `$${index + 1}`).join(', ');
   const { rows: recipeIdRows } = await exec.query(
     `SELECT DISTINCT recipe_id FROM hpp_recipe_items WHERE material_id IN (${placeholders})`,
     uniqueMatIds,
@@ -205,7 +241,7 @@ async function syncRecipeSnapshotsForMaterials(executor, materialIds) {
       `SELECT r.*, p.nama AS product_nama, p.kategori AS product_kategori
        FROM hpp_recipes r
        JOIN products p ON p.id = r.product_id
-       WHERE r.id = ?
+       WHERE r.id = $1
        LIMIT 1`,
       [recipeId],
     );
@@ -215,7 +251,7 @@ async function syncRecipeSnapshotsForMaterials(executor, materialIds) {
       `SELECT i.*, m.nama AS material_nama, m.satuan, m.harga_rata_rata_tertimbang
        FROM hpp_recipe_items i
        JOIN materials m ON m.id = i.material_id
-       WHERE i.recipe_id = ?
+       WHERE i.recipe_id = $1
        ORDER BY i.created_at ASC`,
       [recipeId],
     );
@@ -226,9 +262,15 @@ async function syncRecipeSnapshotsForMaterials(executor, materialIds) {
 
     await exec.query(
       `UPDATE hpp_recipes
-       SET hpp_unit_snapshot = ?, harga_saran_snapshot = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
+       SET hpp_unit_snapshot = $1, harga_saran_snapshot = $2, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3`,
       [mapped.breakdown.hpp_unit, mapped.breakdown.harga_saran, recipeId],
+    );
+    await updateProductSnapshot(
+      exec,
+      mapped.product_id,
+      mapped.breakdown.hpp_unit,
+      mapped.breakdown.harga_saran,
     );
     synced.push({
       recipe_id: recipeId,
@@ -243,8 +285,8 @@ async function syncRecipeSnapshotsForMaterials(executor, materialIds) {
 async function deleteRecipeAtomic(id) {
   let deletedRows = 0;
   await withTransaction(async (tx) => {
-    await tx.query('DELETE FROM hpp_recipe_items WHERE recipe_id = ?', [id]);
-    const { rowCount } = await tx.query('DELETE FROM hpp_recipes WHERE id = ?', [id]);
+    await tx.query('DELETE FROM hpp_recipe_items WHERE recipe_id = $1', [id]);
+    const { rowCount } = await tx.query('DELETE FROM hpp_recipes WHERE id = $1', [id]);
     deletedRows = rowCount;
   });
   return deletedRows;
@@ -253,8 +295,10 @@ async function deleteRecipeAtomic(id) {
 module.exports = {
   listRecipes,
   findRecipeById,
+  findRecipeByProductId,
   createRecipe,
   updateRecipe,
+  updateProductSnapshot,
   syncRecipeSnapshotsForMaterials,
   deleteRecipeAtomic,
 };

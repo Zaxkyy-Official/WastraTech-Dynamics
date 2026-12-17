@@ -14,6 +14,12 @@
     "seed:users": "npm --prefix backend run seed:users",
     "test:backend": "npm --prefix backend test",
     "test:ai": "cd ai-service && python -m pytest tests/test_ai_service.py -v",
-    "test:ds": "pytest data-science/golden_test_hpp.py -v"
+    "test:ds": "pytest data-science/golden_test_hpp.py -v",
+    "test:hpp:parity": "python -m pytest data-science/golden_test_hpp.py -q && node --test backend/tests/hpp-parity.test.js",
+    "test:contract": "node --test backend/tests/contract.test.js",
+    "test:chaos": "node --test backend/tests/chaos.test.js",
+    "test:ci": "npm run openapi:check && npm run test:contract && npm run test:backend && npm run test:ai && npm run test:hpp:parity && npm run build:frontend",
+    "openapi:generate": "node backend/scripts/generate-openapi.js && npm --prefix frontend exec -- openapi-typescript backend/openapi.generated.json -o frontend/src/types/api.generated.ts",
+    "openapi:check": "node backend/scripts/generate-openapi.js --check && npm run openapi:generate && git diff --exit-code -- backend/openapi.generated.json frontend/src/types/api.generated.ts"
   }
 }

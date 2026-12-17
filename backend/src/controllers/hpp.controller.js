@@ -21,8 +21,8 @@ async function detailRecipe(req, res, next) {
 
 async function calculate(req, res, next) {
   try {
-    const breakdown = await hppService.previewHppCalculation(req.body);
-    return sendSuccess(res, { breakdown }, 'Kalkulasi HPP dinamis berhasil dihitung.');
+    const result = await hppService.previewHppCalculation(req.body);
+    return sendSuccess(res, result, 'Kalkulasi HPP dinamis berhasil dihitung.');
   } catch (err) {
     return next(err);
   }

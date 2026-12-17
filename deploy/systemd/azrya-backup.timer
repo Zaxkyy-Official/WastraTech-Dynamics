@@ -1,0 +1,11 @@
+[Unit]
+Description=Jalankan backup PostgreSQL Azrya Batik harian (02:30 WIB)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=azrya-backup.service
+
+[Install]
+WantedBy=timers.target

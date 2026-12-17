@@ -1,5 +1,3 @@
-const crypto = require('crypto');
-const XLSX = require('xlsx');
 const env = require('../config/env');
 const transactionRepo = require('../repositories/transaction.repo');
 const expenseRepo = require('../repositories/expense.repo');
@@ -7,10 +5,10 @@ const materialRepo = require('../repositories/material.repo');
 const productRepo = require('../repositories/product.repo');
 const aiRepo = require('../repositories/ai.repo');
 const { mergeOptionsWithDefaults, DEFAULT_SEGMENTS, DEFAULT_PAYMENT_METHODS } = require('./transaction.service');
-const { AppError } = require('../utils/response');
+const { importTabularTransactions } = require('./dashboardImport.service');
+const { addDaysIso, isIsoDateStr } = require('../utils/dateWib');
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Pembelian bahan baku & alat masuk nilai persediaan/HPP sehingga tidak dikurangkan ganda sebagai OPEX dari Laba Kotor
 const INVENTORY_EXPENSE_CATEGORIES = new Set([
   'bahan_baku',
@@ -20,33 +18,6 @@ const INVENTORY_EXPENSE_CATEGORIES = new Set([
   'alat_canting',
   'canting',
 ]);
-
-function isInventoryExpenseCategory(kategori) {
-  return INVENTORY_EXPENSE_CATEGORIES.has(String(kategori || '').trim().toLowerCase());
-}
-
-function isIsoDateStr(val) {
-  return ISO_DATE_RE.test(String(val || '').trim());
-}
-
-function addDaysIso(dateStr, days) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
-}
-
-function toWibParts(dateVal) {
-  const dt = new Date(dateVal);
-  if (Number.isNaN(dt.getTime())) return null;
-  // Geser ke WIB (+07:00) agar pengelompokan tanggal/bulan konsisten di server lokal maupun UTC (Vercel)
-  const wib = new Date(dt.getTime() + 7 * 60 * 60 * 1000);
-  const year = wib.getUTCFullYear();
-  const monthIdx = wib.getUTCMonth();
-  const day = wib.getUTCDate();
-  const monthKey = `${year}-${String(monthIdx + 1).padStart(2, '0')}`;
-  const dayKey = `${monthKey}-${String(day).padStart(2, '0')}`;
-  return { year, monthIdx, day, monthKey, dayKey };
-}
 
 function resolveDateRange({ start_date, end_date, periode }) {
   const cleanStart = isIsoDateStr(start_date) ? String(start_date).trim() : '';
@@ -87,15 +58,6 @@ function resolveDateRange({ start_date, end_date, periode }) {
   };
 }
 
-function matchesPeriod(dateVal, periode) {
-  if (!periode || periode === 'all') return true;
-  const parts = toWibParts(dateVal);
-  if (!parts) return false;
-  if (periode === '2026-Q4') return ['2026-10', '2026-11', '2026-12'].includes(parts.monthKey);
-  if (periode === '2026') return parts.year === 2026;
-  return parts.monthKey === periode;
-}
-
 async function getDashboardSummary({
   data_origin = 'ASLI',
   periode = 'all',
@@ -106,19 +68,27 @@ async function getDashboardSummary({
 } = {}) {
   const range = resolveDateRange({ start_date, end_date, periode });
 
-  const [allTrx, allExpenses, materials, products, forecasts, insights, transactionOptions] = await Promise.all([
-    transactionRepo.listTransactions({
-      data_origin: data_origin === 'SEMUA' ? undefined : data_origin,
+  const useDailyTrend = range.spanDays !== null && range.spanDays <= 31;
+  const [trxAgg, expAgg, materials, products, forecasts, insights, transactionOptions] = await Promise.all([
+    transactionRepo.getDashboardAggregates({
+      data_origin,
       pelanggan_tipe: segmen === 'Semua Segmen' ? undefined : segmen,
+      start_date: range.startDate || undefined,
+      end_date: range.endDate || undefined,
       start_date_bound: range.startBound,
       end_date_exclusive: range.endExclusiveBound,
-      limit: 500,
+      periode: range.mode === 'preset' ? range.periode : undefined,
+      kategori,
+      use_daily_trend: useDailyTrend,
     }),
-    expenseRepo.listExpenses({
-      data_origin: data_origin === 'SEMUA' ? undefined : data_origin,
+    expenseRepo.getExpenseAggregates({
+      data_origin,
+      start_date: range.startDate || undefined,
+      end_date: range.endDate || undefined,
       start_date_bound: range.startBound,
       end_date_exclusive: range.endExclusiveBound,
-      limit: 300,
+      periode: range.mode === 'preset' ? range.periode : undefined,
+      inventory_categories: [...INVENTORY_EXPENSE_CATEGORIES],
     }),
     materialRepo.listMaterials(),
     productRepo.listProducts(),
@@ -127,163 +97,79 @@ async function getDashboardSummary({
     transactionRepo.listDistinctTransactionOptions(),
   ]);
 
-  const filteredTrx = allTrx.filter((trx) => {
-    if (range.mode === 'preset' && !matchesPeriod(trx.tanggal, range.periode)) return false;
-    if (kategori && kategori !== 'Semua Kategori') {
-      return trx.items.some((item) => item.product_kategori === kategori);
-    }
-    return true;
-  });
-
-  const filteredExp =
-    range.mode === 'preset'
-      ? allExpenses.filter((exp) => matchesPeriod(exp.tanggal, range.periode))
-      : allExpenses;
-
-  let omzet = 0;
-  let totalHpp = 0;
-  let lunasCount = 0;
-  let dpCount = 0;
-  let belumBayarCount = 0;
-  let lunasTotal = 0;
-  let dpTotal = 0;
-  let belumBayarTotal = 0;
+  const omzet = trxAgg.omzet_net ?? trxAgg.omzet;
+  const totalHpp = trxAgg.total_hpp_net ?? trxAgg.total_hpp;
+  const lunasCount = trxAgg.lunas_count;
+  const dpCount = trxAgg.dp_count;
+  const belumBayarCount = trxAgg.belum_count;
+  const lunasTotal = trxAgg.lunas_total;
+  const dpTotal = trxAgg.dp_total;
+  const belumBayarTotal = trxAgg.belum_total;
+  const kasMasukDiterima = Math.round(trxAgg.kas_masuk * 100) / 100;
+  const piutangTertunda = Math.round(trxAgg.piutang * 100) / 100;
   let transferTotal = 0;
   let tunaiTotal = 0;
   let lainnyaTotal = 0;
-  let kasMasukDiterima = 0;
-  let piutangTertunda = 0;
-
-  const useDailyTrend = range.spanDays !== null && range.spanDays <= 31;
-  const trendMap = new Map();
-  const segmentMap = new Map();
-  const paymentMethodMap = new Map();
-  const productTotals = new Map();
-  const productSalesMap = new Map();
-
-  for (const t of filteredTrx) {
-    omzet += t.total;
-    totalHpp += t.total_hpp;
-
-    const nominalDibayar = Number(
-      t.nominal_dibayar ?? (t.status_bayar === 'lunas' ? t.total : t.status_bayar === 'dp' ? t.total * 0.5 : 0),
-    );
-    const sisaTagihan = Number(
-      t.sisa_tagihan ?? Math.max(0, t.total - nominalDibayar),
-    );
-    kasMasukDiterima += nominalDibayar;
-    piutangTertunda += sisaTagihan;
-
-    if (t.status_bayar === 'lunas') {
-      lunasCount += 1;
-      lunasTotal += t.total;
-    } else if (t.status_bayar === 'dp') {
-      dpCount += 1;
-      dpTotal += t.total;
-    } else {
-      belumBayarCount += 1;
-      belumBayarTotal += t.total;
-    }
-
-    const methodRaw = String(t.metode_bayar || 'transfer').trim();
-    const methodNorm = methodRaw.toLowerCase();
-    if (methodNorm === 'transfer' || methodNorm === 'transfer bank') {
-      transferTotal += t.total;
-    } else if (methodNorm === 'tunai') {
-      tunaiTotal += t.total;
-    } else {
-      lainnyaTotal += t.total;
-    }
-    const pmEntry = paymentMethodMap.get(methodNorm) || {
-      metode: methodRaw,
-      total: 0,
-      kas_diterima: 0,
-      transaksi: 0,
-    };
-    pmEntry.total += t.total;
-    pmEntry.kas_diterima += nominalDibayar;
-    pmEntry.transaksi += 1;
-    paymentMethodMap.set(methodNorm, pmEntry);
-
-    const parts = toWibParts(t.tanggal);
-    if (parts) {
-      const trendKey = useDailyTrend ? parts.dayKey : parts.monthKey;
-      const trendLabel = useDailyTrend
-        ? `${parts.day} ${MONTH_NAMES[parts.monthIdx]}`
-        : MONTH_NAMES[parts.monthIdx];
-      const mEntry = trendMap.get(trendKey) || {
-        key: trendKey,
-        label: trendLabel,
-        omzet: 0,
-        hpp: 0,
-        laba_kotor: 0,
+  const paymentMethodBreakdown = trxAgg.methods
+    .map((pm) => {
+      if (pm.metode_norm === 'transfer' || pm.metode_norm === 'transfer bank') transferTotal += pm.total;
+      else if (pm.metode_norm === 'tunai') tunaiTotal += pm.total;
+      else lainnyaTotal += pm.total;
+      return {
+        metode: pm.metode_raw,
+        total: pm.total,
+        kas_diterima: pm.kas_diterima,
+        transaksi: pm.transaksi,
+        persen: omzet > 0 ? Math.round((pm.total / omzet) * 1000) / 10 : 0,
       };
-      mEntry.omzet += t.total;
-      mEntry.hpp += t.total_hpp;
-      mEntry.laba_kotor += t.laba_kotor;
-      trendMap.set(trendKey, mEntry);
+    })
+    .sort((a, b) => b.total - a.total);
+  const transferPersen = omzet > 0 ? Math.round((transferTotal / omzet) * 100) : 0;
+  const tunaiPersen = omzet > 0 ? Math.round((tunaiTotal / omzet) * 100) : 0;
+  const lainnyaPersen = omzet > 0 ? Math.max(0, 100 - transferPersen - tunaiPersen) : 0;
+  const trendLabel = (key) => {
+    if (useDailyTrend) {
+      const parts = String(key).split('-');
+      return `${Number(parts[2])} ${MONTH_NAMES[Number(parts[1]) - 1]}`;
     }
+    return MONTH_NAMES[Number(String(key).split('-')[1]) - 1];
+  };
+  const monthlyTrend = trxAgg.trend
+    .map((row) => ({
+      key: row.key,
+      label: trendLabel(row.key),
+      omzet: row.omzet,
+      hpp: row.hpp,
+      laba_kotor: row.laba_kotor,
+    }))
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .slice(useDailyTrend ? -14 : -6);
+  const segmentBreakdown = trxAgg.segments.map((s) => ({
+    ...s,
+    margin_persen: s.omzet > 0 ? Math.round(((s.omzet - s.hpp) / s.omzet) * 1000) / 10 : 0,
+  }));
+  const topProduct = trxAgg.product_totals[0]
+    ? {
+        nama: trxAgg.product_totals[0].nama,
+        omzet: trxAgg.product_totals[0].omzet,
+        porsi_persen: omzet > 0 ? Math.round((trxAgg.product_totals[0].omzet / omzet) * 100) : 0,
+      }
+    : null;
+  const productSalesMap = new Map(
+    trxAgg.product_sales.map((s) => [
+      s.product_id,
+      { qty_terjual: s.qty, omzet: s.omzet, hpp: s.hpp },
+    ]),
+  );
 
-    const sEntry = segmentMap.get(t.pelanggan_tipe) || { segmen: t.pelanggan_tipe, omzet: 0, hpp: 0, transaksi: 0 };
-    sEntry.omzet += t.total;
-    sEntry.hpp += t.total_hpp;
-    sEntry.transaksi += 1;
-    segmentMap.set(t.pelanggan_tipe, sEntry);
-
-    for (const item of t.items) {
-      productTotals.set(item.product_nama, (productTotals.get(item.product_nama) || 0) + item.subtotal);
-      const pStat = productSalesMap.get(item.product_id) || { qty_terjual: 0, omzet: 0, hpp: 0 };
-      pStat.qty_terjual += Number(item.qty || 0);
-      pStat.omzet += Number(item.subtotal || 0);
-      pStat.hpp += Number(item.hpp_snapshot || 0) * Number(item.qty || 0);
-      productSalesMap.set(item.product_id, pStat);
-    }
-  }
-
-  let belanjaBahanBaku = 0;
-  let biayaOperasional = 0;
-  for (const exp of filteredExp) {
-    if (isInventoryExpenseCategory(exp.kategori)) {
-      belanjaBahanBaku += Number(exp.total || 0);
-    } else {
-      biayaOperasional += Number(exp.total || 0);
-    }
-  }
+  const belanjaBahanBaku = expAgg.belanja_bahan_baku;
+  const biayaOperasional = expAgg.biaya_operasional;
   const totalPengeluaranKas = belanjaBahanBaku + biayaOperasional;
   const labaKotor = omzet - totalHpp;
   const labaBersih = labaKotor - biayaOperasional;
   const marginKotorPersen = omzet > 0 ? Math.round((labaKotor / omzet) * 1000) / 10 : 0;
   const marginBersihPersen = omzet > 0 ? Math.round((labaBersih / omzet) * 1000) / 10 : 0;
-  const transferPersen = omzet > 0 ? Math.round((transferTotal / omzet) * 100) : 0;
-  const tunaiPersen = omzet > 0 ? Math.round((tunaiTotal / omzet) * 100) : 0;
-  const lainnyaPersen = omzet > 0 ? Math.max(0, 100 - transferPersen - tunaiPersen) : 0;
-  kasMasukDiterima = Math.round(kasMasukDiterima * 100) / 100;
-  piutangTertunda = Math.round(piutangTertunda * 100) / 100;
   const rasioPelunasanPersen = omzet > 0 ? Math.round((kasMasukDiterima / omzet) * 1000) / 10 : 0;
-  const paymentMethodBreakdown = [...paymentMethodMap.values()]
-    .map((pm) => ({
-      ...pm,
-      persen: omzet > 0 ? Math.round((pm.total / omzet) * 1000) / 10 : 0,
-    }))
-    .sort((a, b) => b.total - a.total);
-
-  const monthlyTrend = [...trendMap.values()]
-    .sort((a, b) => a.key.localeCompare(b.key))
-    .slice(useDailyTrend ? -14 : -6);
-
-  const segmentBreakdown = [...segmentMap.values()].map((s) => ({
-    ...s,
-    margin_persen: s.omzet > 0 ? Math.round(((s.omzet - s.hpp) / s.omzet) * 1000) / 10 : 0,
-  }));
-
-  const sortedProducts = [...productTotals.entries()].sort((a, b) => b[1] - a[1]);
-  const topProduct = sortedProducts[0]
-    ? {
-        nama: sortedProducts[0][0],
-        omzet: sortedProducts[0][1],
-        porsi_persen: omzet > 0 ? Math.round((sortedProducts[0][1] / omzet) * 100) : 0,
-      }
-    : null;
 
   const allMaterials = materials.map((m) => {
     const matchedFc = forecasts.find(
@@ -421,6 +307,8 @@ async function getDashboardSummary({
     kpi: {
       omzet,
       total_hpp: totalHpp,
+      total_retur: trxAgg.total_retur || 0,
+      total_hpp_retur: trxAgg.total_hpp_retur || 0,
       total_pengeluaran: biayaOperasional,
       biaya_operasional: biayaOperasional,
       belanja_bahan_baku: belanjaBahanBaku,
@@ -429,7 +317,7 @@ async function getDashboardSummary({
       laba_bersih: labaBersih,
       margin_kotor_persen: marginKotorPersen,
       margin_bersih_persen: marginBersihPersen,
-      jumlah_transaksi: filteredTrx.length,
+      jumlah_transaksi: trxAgg.jumlah_transaksi,
       lunas_count: lunasCount,
       dp_count: dpCount,
       belum_bayar_count: belumBayarCount,
@@ -473,111 +361,6 @@ async function getDashboardSummary({
       total_tables: 13,
       checked_at: nowIso,
     },
-  };
-}
-
-function cleanNumber(raw) {
-  if (typeof raw === 'number') return raw;
-  const str = String(raw || '')
-    .replace(/Rp/gi, '')
-    .replace(/\s+/g, '')
-    .replace(/\./g, '')
-    .replace(',', '.');
-  const parsed = Number(str.replace(/[^0-9.-]/g, ''));
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-async function importTabularTransactions(file, defaultOrigin = 'ASLI', userId) {
-  if (!file) {
-    throw new AppError('Pilih berkas CSV atau Excel (.xlsx) untuk diunggah.', 'VALIDATION_ERROR', 400);
-  }
-  const workbook = XLSX.read(file.buffer, { type: 'buffer' });
-  const firstSheet = workbook.SheetNames[0];
-  if (!firstSheet) {
-    throw new AppError('Berkas yang diunggah tidak memiliki lembar data.', 'VALIDATION_ERROR', 400);
-  }
-  const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: '' });
-  if (rawRows.length === 0) {
-    throw new AppError('Berkas kosong. Tambahkan minimal 1 baris data transaksi.', 'VALIDATION_ERROR', 400);
-  }
-
-  const normalized = [];
-  let droppedSensitive = 0;
-
-  for (let i = 0; i < rawRows.length; i += 1) {
-    const lowerMap = {};
-    for (const [k, v] of Object.entries(rawRows[i])) {
-      const key = String(k).trim().toLowerCase();
-      if (['nik', 'no_hp', 'telepon', 'rekening', 'pin', 'password'].some((s) => key.includes(s))) {
-        droppedSensitive += 1;
-        continue;
-      }
-      lowerMap[key] = v;
-    }
-
-    const total = cleanNumber(lowerMap.total || lowerMap.omzet || 0);
-    if (total <= 0) continue;
-
-    const totalHpp = cleanNumber(lowerMap.total_hpp || lowerMap.hpp || 0) || Math.round(total * 0.56);
-    const segRaw = String(lowerMap.pelanggan_tipe || lowerMap.segmen || 'B2C').trim();
-    const pelangganTipe = segRaw.length >= 2 ? segRaw.slice(0, 60) : 'B2C';
-    const metodeRaw = String(lowerMap.metode_bayar || 'transfer').trim();
-    const metodeBayar = metodeRaw.length >= 2 ? metodeRaw.slice(0, 60) : 'transfer';
-    const statusRaw = String(lowerMap.status_bayar || 'lunas').toLowerCase().trim();
-    const statusBayar = ['lunas', 'dp', 'belum_bayar'].includes(statusRaw) ? statusRaw : 'lunas';
-    const originRaw = String(lowerMap.data_origin || defaultOrigin).toUpperCase().trim();
-    const dataOrigin = ['ASLI', 'SINTETIS'].includes(originRaw) ? originRaw : defaultOrigin;
-
-    const parsedDate = lowerMap.tanggal ? new Date(lowerMap.tanggal) : new Date();
-    const validDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
-    const importedDp = cleanNumber(lowerMap.nominal_dibayar || 0);
-    const nominalDibayar =
-      statusBayar === 'lunas'
-        ? total
-        : statusBayar === 'dp'
-          ? importedDp > 0 && importedDp < total
-            ? importedDp
-            : Math.round(total * 0.5 * 100) / 100
-          : 0;
-    const sisaTagihan = Math.max(0, Math.round((total - nominalDibayar) * 100) / 100);
-
-    normalized.push({
-      id: crypto.randomUUID(),
-      kode_transaksi:
-        String(lowerMap.kode_transaksi || '').trim() ||
-        `IMP-${Date.now().toString().slice(-5)}-${i + 1}`,
-      tanggal: validDate,
-      pelanggan_tipe: pelangganTipe,
-      nama_pelanggan_anonim:
-        String(lowerMap.nama_pelanggan_anonim || lowerMap.pelanggan || '').replace(/\b\d{7,}\b/g, '[DISENSOR]').trim() ||
-        `Pelanggan Impor #${i + 1}`,
-      total,
-      total_hpp: totalHpp,
-      laba_kotor: Math.round((total - totalHpp) * 100) / 100,
-      metode_bayar: metodeBayar,
-      status_bayar: statusBayar,
-      nominal_dibayar: nominalDibayar,
-      sisa_tagihan: sisaTagihan,
-      tanggal_bayar: statusBayar === 'belum_bayar' ? null : validDate,
-      tanggal_jatuh_tempo: null,
-      data_origin: dataOrigin,
-      created_by: userId,
-    });
-  }
-
-  if (normalized.length === 0) {
-    throw new AppError(
-      'Tidak ada baris valid yang dapat diimpor. Pastikan terdapat kolom "tanggal" dan "total" bernilai > 0.',
-      'VALIDATION_ERROR',
-      400,
-    );
-  }
-
-  const inserted = await transactionRepo.bulkInsertImportedTransactions(normalized);
-  return {
-    inserted_rows: inserted,
-    dropped_sensitive_fields: droppedSensitive,
-    data_origin: defaultOrigin,
   };
 }
 

@@ -1,10 +1,43 @@
 const crypto = require('crypto');
 const productRepo = require('../repositories/product.repo');
 const transactionRepo = require('../repositories/transaction.repo');
+const salesReturnRepo = require('../repositories/salesReturn.repo');
+const transactionPaymentRepo = require('../repositories/transactionPayment.repo');
+const cache = require('./cache.service');
+const { normalizeActor } = require('../utils/actor');
+const { isForeignKeyViolation } = require('../utils/dbErrors');
+const { toWibTodayIso } = require('../utils/dateWib');
 const { AppError } = require('../utils/response');
 
 const DEFAULT_SEGMENTS = ['B2G', 'B2B', 'B2C'];
 const DEFAULT_PAYMENT_METHODS = ['transfer', 'tunai', 'qris'];
+const HPP_ESTIMATION_RATIO = 0.56;
+
+// CACHE-04: invalidasi setelah COMMIT, fail-open bila Redis mati.
+async function invalidateProductsListCache() {
+  try {
+    const removed = await cache.invalidatePattern('products:list:*');
+    return Number(removed || 0);
+  } catch (_) {
+    return 0;
+  }
+}
+
+function stockShortageError(shortage) {
+  const detail = shortage
+    .map((item) => `${item.nama}: tersedia ${item.tersedia}, diminta ${item.diminta}`)
+    .join('; ');
+  return new AppError(
+    `Stok tidak cukup. ${detail}. Kurangi qty lalu simpan ulang.`,
+    'VALIDATION_ERROR',
+    400,
+    { stock_shortage: shortage },
+    shortage.map((item) => ({
+      field: 'items',
+      message: `${item.nama}: tersedia ${item.tersedia}, diminta ${item.diminta}`,
+    })),
+  );
+}
 
 function mergeOptionsWithDefaults(defaults, dbValues = []) {
   const seen = new Set();
@@ -18,14 +51,6 @@ function mergeOptionsWithDefaults(defaults, dbValues = []) {
     result.push(cleaned);
   }
   return result;
-}
-
-function toWibTodayIso() {
-  const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const y = wib.getUTCFullYear();
-  const m = String(wib.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(wib.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 function parseTransactionDateWib(rawTanggal) {
@@ -116,7 +141,7 @@ function resolvePaymentAmounts({
       nominal_dibayar: rawDp,
       sisa_tagihan: Math.round((safeTotal - rawDp) * 100) / 100,
       tanggal_bayar: parseOptionalDateWib(tanggal_bayar) || parseOptionalDateWib(fallbackTanggal) || new Date(),
-      tanggal_jatuh_tempo: normalizeDateOnly(tanggal_jatuh_tempo),
+      tanggal_jatuh_tempo: requireDueDate(status, tanggal_jatuh_tempo),
     };
   }
 
@@ -125,14 +150,30 @@ function resolvePaymentAmounts({
     nominal_dibayar: 0,
     sisa_tagihan: safeTotal,
     tanggal_bayar: null,
-    tanggal_jatuh_tempo: normalizeDateOnly(tanggal_jatuh_tempo),
+    tanggal_jatuh_tempo: requireDueDate('belum_bayar', tanggal_jatuh_tempo),
   };
+}
+
+// §10.5: DP & belum bayar wajib punya tanggal jatuh tempo (YYYY-MM-DD).
+function requireDueDate(status, rawTanggalJatuhTempo) {
+  const dueDate = normalizeDateOnly(rawTanggalJatuhTempo);
+  if (!dueDate) {
+    throw new AppError(
+      'Tanggal jatuh tempo wajib diisi untuk status DP atau Belum Bayar.',
+      'VALIDATION_ERROR',
+      400,
+      null,
+      [{ field: 'tanggal_jatuh_tempo', message: 'Tanggal jatuh tempo wajib diisi (YYYY-MM-DD).' }],
+    );
+  }
+  return dueDate;
 }
 
 async function buildValidatedItems(rawItems, confirmBelowHpp = false) {
   let total = 0;
   let totalHpp = 0;
   const belowHppItems = [];
+  const hppEstimasiItems = [];
   const itemsToSave = [];
 
   for (const line of rawItems) {
@@ -142,10 +183,19 @@ async function buildValidatedItems(rawItems, confirmBelowHpp = false) {
     }
     const qty = Number(line.qty);
     const hargaSatuan = Number(line.harga_satuan);
-    const hppSnapshot =
-      product.hpp_unit_snapshot !== null && product.hpp_unit_snapshot !== undefined
-        ? Number(product.hpp_unit_snapshot)
-        : Math.round(product.harga_katalog * 0.56);
+    const hasRecipeSnapshot =
+      product.hpp_unit_snapshot !== null && product.hpp_unit_snapshot !== undefined;
+    let hppSnapshot = 0;
+    if (hasRecipeSnapshot) hppSnapshot = Number(product.hpp_unit_snapshot);
+    else hppSnapshot = Math.round(product.harga_katalog * HPP_ESTIMATION_RATIO);
+    if (!hasRecipeSnapshot) {
+      hppEstimasiItems.push({
+        product_id: product.id,
+        nama: product.nama,
+        hpp_snapshot: hppSnapshot,
+        dasar: 'estimasi_56_persen_harga_katalog',
+      });
+    }
 
     const subtotal = Math.round(qty * hargaSatuan * 100) / 100;
     const lineHpp = Math.round(qty * hppSnapshot * 100) / 100;
@@ -171,15 +221,23 @@ async function buildValidatedItems(rawItems, confirmBelowHpp = false) {
       harga_satuan: hargaSatuan,
       hpp_snapshot: hppSnapshot,
       subtotal,
+      hpp_estimasi: !hasRecipeSnapshot,
     });
   }
 
   if (belowHppItems.length > 0 && !confirmBelowHpp) {
+    const detail = belowHppItems
+      .map((item) => `${item.nama}: harga ${item.harga_satuan} di bawah HPP ${item.hpp_snapshot}`)
+      .join('; ');
     throw new AppError(
-      'Harga jual yang dimasukkan berada di bawah HPP unit. Centang konfirmasi atau sesuaikan harga jual.',
+      `Harga jual di bawah HPP unit. ${detail}. Centang konfirmasi below-HPP atau sesuaikan harga jual.`,
       'VALIDATION_ERROR',
       400,
       { below_hpp_warning: true, below_hpp_items: belowHppItems },
+      belowHppItems.map((item) => ({
+        field: 'items',
+        message: `${item.nama}: harga jual berada di bawah HPP (${item.hpp_snapshot}).`,
+      })),
     );
   }
 
@@ -191,11 +249,37 @@ async function buildValidatedItems(rawItems, confirmBelowHpp = false) {
     laba_kotor: Math.round((roundedTotal - roundedHpp) * 100) / 100,
     itemsToSave,
     belowHppItems,
+    hppEstimasiItems,
   };
 }
 
-async function listTransactions(filters) {
-  return transactionRepo.listTransactions(filters);
+function normalizeDateRange(filters = {}) {
+  let start = normalizeDateOnly(filters.start_date);
+  let end = normalizeDateOnly(filters.end_date);
+  // Rentang terbalik dinormalisasi (bukan error 500): tukar agar tetap konsisten.
+  if (start && end && start > end) {
+    const swap = start;
+    start = end;
+    end = swap;
+  }
+  const startBound = start ? new Date(`${start}T00:00:00+07:00`) : null;
+  const endBound = end ? new Date(new Date(`${end}T00:00:00+07:00`).getTime() + 86400000) : null;
+  return { start_date_bound: startBound, end_date_exclusive: endBound };
+}
+
+async function listTransactions(filters = {}) {
+  const { start_date_bound, end_date_exclusive } = normalizeDateRange(filters);
+  return transactionRepo.listTransactions({ ...filters, start_date_bound, end_date_exclusive });
+}
+
+/** K8: page/limit + total terpisah untuk `meta.pagination` (filter tanggal WIB → bound UTC). */
+async function listTransactionsPage(filters = {}) {
+  const { start_date_bound, end_date_exclusive } = normalizeDateRange(filters);
+  return transactionRepo.listTransactionsPage({
+    ...filters,
+    start_date_bound,
+    end_date_exclusive,
+  });
 }
 
 async function getTransactionOptions() {
@@ -214,11 +298,120 @@ async function getTransactionById(id) {
   return found;
 }
 
-async function createTransaction(payload, userId) {
-  const { total, total_hpp, laba_kotor, itemsToSave, belowHppItems } = await buildValidatedItems(
-    payload.items,
-    payload.confirm_below_hpp,
-  );
+/** UC-F03: dokumen retur satu transaksi (owner & kasir boleh melihat). */
+async function listTransactionReturns(transactionId) {
+  const found = await transactionRepo.findTransactionById(transactionId);
+  if (!found) {
+    throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  return salesReturnRepo.listReturnsByTransaction(transactionId);
+}
+
+/**
+ * UC-F03 retur parsial (owner-only): validasi sisa qty, pulihkan stok, simpan dokumen,
+ * audit transaction.return, lalu invalidasi cache products:list:* & transaksi terkait.
+ */
+async function createTransactionReturn(transactionId, payload, ctx) {
+  const actor = normalizeActor(ctx);
+  const existing = await transactionRepo.findTransactionById(transactionId);
+  if (!existing) {
+    throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  const trxDate = existing.tanggal instanceof Date ? existing.tanggal : new Date(existing.tanggal);
+  const codeSuffix = `${String(Date.now()).slice(-6)}${crypto.randomBytes(1).toString('hex').toUpperCase()}`;
+  const result = await salesReturnRepo.createReturnAtomic({
+    transactionId,
+    alasan: String(payload.alasan).trim(),
+    items: payload.items,
+    actor,
+    kodeRetur: `RET-${trxDate.getFullYear()}-${codeSuffix}`,
+    tanggal: new Date(),
+  });
+  if (result.notFound) {
+    throw new AppError('Data transaksi atau item retur tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  if (result.full) {
+    throw new AppError('Transaksi ini sudah diretur penuh.', 'CONFLICT', 409);
+  }
+  if (result.shortage) {
+    const s = result.shortage;
+    throw new AppError(
+      'Jumlah retur tidak boleh melebihi jumlah yang dibeli.',
+      'VALIDATION_ERROR',
+      400,
+      { return_shortage: s },
+      [{
+        field: `items.${payload.items.findIndex((item) => item.transaction_item_id === s.transaction_item_id)}`,
+        message: `${s.product_nama}: sisa dapat diretur ${s.sisa}, diminta ${s.diminta}.`,
+      }],
+    );
+  }
+  await invalidateProductsListCache();
+  await cache.invalidatePattern('transactions:*').catch(() => 0);
+  return { kode_retur: result.kode_retur, transaction_id: transactionId };
+}
+
+/** UC-F04: riwayat pembayaran cicilan satu transaksi (owner & kasir). */
+async function listTransactionPayments(transactionId) {
+  const found = await transactionRepo.findTransactionById(transactionId);
+  if (!found) {
+    throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  return transactionPaymentRepo.listPaymentsByTransaction(transactionId);
+}
+
+/**
+ * UC-F04 catat cicilan piutang (owner & kasir): atomik, idempoten via middleware,
+ * perbarui nominal_dibayar/sisa/status + audit transaction.payment_add.
+ */
+async function addTransactionPayment(transactionId, payload, ctx) {
+  const actor = normalizeActor(ctx);
+  const existing = await transactionRepo.findTransactionById(transactionId);
+  if (!existing) {
+    throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  if (existing.status_bayar === 'lunas' || Number(existing.sisa_tagihan) <= 0) {
+    throw new AppError('Transaksi ini sudah lunas. Tidak perlu pembayaran tambahan.', 'CONFLICT', 409);
+  }
+  const result = await transactionPaymentRepo.addPaymentAtomic({
+    transactionId,
+    nominal: payload.nominal,
+    metodeBayar: String(payload.metode_bayar).trim(),
+    tanggalBayar: payload.tanggal_bayar ? new Date(payload.tanggal_bayar) : new Date(),
+    catatan: payload.catatan ? String(payload.catatan).trim() : null,
+    actor,
+  });
+  if (result.notFound) {
+    throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  if (result.alreadyPaid) {
+    throw new AppError('Transaksi ini sudah lunas. Tidak perlu pembayaran tambahan.', 'CONFLICT', 409);
+  }
+  if (result.invalid) {
+    throw new AppError(
+      'Nominal pembayaran tidak valid. Isi lebih dari Rp 0 dan tidak melebihi sisa tagihan.',
+      'VALIDATION_ERROR',
+      400,
+      { payment_invalid: result.invalid },
+      [
+        {
+          field: 'nominal',
+          message: `Nominal harus lebih dari Rp 0 dan maksimal ${result.invalid.sisa_tagihan}.`,
+        },
+      ],
+    );
+  }
+  await cache.invalidatePattern('transactions:*').catch(() => 0);
+  return {
+    transaction: await transactionRepo.findTransactionById(transactionId),
+    payments: await transactionPaymentRepo.listPaymentsByTransaction(transactionId),
+  };
+}
+
+async function createTransaction(payload, ctx) {
+  const actor = normalizeActor(ctx);
+  const { total, total_hpp, laba_kotor, itemsToSave, belowHppItems, hppEstimasiItems } =
+    await buildValidatedItems(payload.items, payload.confirm_below_hpp);
 
   const trxDate = parseTransactionDateWib(payload.tanggal);
   const payment = resolvePaymentAmounts({
@@ -247,18 +440,29 @@ async function createTransaction(payload, userId) {
     tanggal_bayar: payment.tanggal_bayar,
     tanggal_jatuh_tempo: payment.tanggal_jatuh_tempo,
     data_origin: payload.data_origin || 'ASLI',
-    created_by: userId,
+    created_by: actor.actorId,
   };
 
-  const saved = await transactionRepo.createTransactionAtomic(trxPayload, itemsToSave);
+  const { shortage, transaction } = await transactionRepo.createTransactionAtomic(
+    trxPayload,
+    itemsToSave,
+    actor,
+  );
+  if (shortage.length > 0) throw stockShortageError(shortage);
+
+  await invalidateProductsListCache();
+
   return {
-    transaction: saved,
+    transaction,
     below_hpp_warning: belowHppItems.length > 0,
     below_hpp_items: belowHppItems,
+    warning: { below_hpp: belowHppItems.length > 0, items: belowHppItems },
+    hpp_estimasi_items: hppEstimasiItems,
   };
 }
 
-async function updateStatus(id, rawPayload) {
+async function updateStatus(id, rawPayload, ctx) {
+  const actor = normalizeActor(ctx);
   const existing = await transactionRepo.findTransactionById(id);
   if (!existing) {
     throw new AppError('Transaksi tidak ditemukan.', 'NOT_FOUND', 404);
@@ -286,14 +490,15 @@ async function updateStatus(id, rawPayload) {
     fallbackTanggal: fallbackTanggalBayar,
   });
 
-  const updated = await transactionRepo.updateTransactionStatus(id, payment);
-  if (!updated) {
+  const { notFound, transaction } = await transactionRepo.updateTransactionStatus(id, payment, actor);
+  if (notFound) {
     throw new AppError('Transaksi tidak ditemukan.', 'NOT_FOUND', 404);
   }
-  return updated;
+  return transaction;
 }
 
-async function updateTransaction(id, fields) {
+async function updateTransaction(id, fields, ctx) {
+  const actor = normalizeActor(ctx);
   const existing = await transactionRepo.findTransactionById(id);
   if (!existing) {
     throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
@@ -359,15 +564,49 @@ async function updateTransaction(id, fields) {
     tanggal_jatuh_tempo: payment.tanggal_jatuh_tempo,
   };
 
-  return transactionRepo.updateTransactionAtomic(id, headerFields, nextItems);
+  const result = await transactionRepo.updateTransactionAtomic(id, headerFields, nextItems, actor);
+  if (result.notFound) {
+    throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  if (result.shortage.length > 0) throw stockShortageError(result.shortage);
+
+  await invalidateProductsListCache();
+  return result.transaction;
 }
 
-async function deleteTransaction(id) {
+async function deleteTransaction(id, ctx) {
+  const actor = normalizeActor(ctx);
   const existing = await transactionRepo.findTransactionById(id);
   if (!existing) {
     throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
   }
-  const { restored_items } = await transactionRepo.deleteTransactionAtomic(id);
+  // DEF-01: transaksi bereturt tidak boleh dihapus (FK sales_returns ON DELETE RESTRICT).
+  const returnCount = await transactionRepo.countSalesReturns(id);
+  if (returnCount > 0) {
+    throw new AppError(
+      'Transaksi tidak dapat dihapus karena sudah memiliki dokumen retur penjualan.',
+      'CONFLICT',
+      409,
+    );
+  }
+  let deleted;
+  try {
+    deleted = await transactionRepo.deleteTransactionAtomic(id, actor);
+  } catch (err) {
+    if (isForeignKeyViolation(err)) {
+      throw new AppError(
+        'Transaksi tidak dapat dihapus karena sudah memiliki dokumen retur penjualan.',
+        'CONFLICT',
+        409,
+      );
+    }
+    throw err;
+  }
+  const { notFound, restored_items } = deleted;
+  if (notFound) {
+    throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
+  }
+  await invalidateProductsListCache();
   return {
     deleted_id: id,
     kode_transaksi: existing.kode_transaksi,
@@ -380,10 +619,15 @@ module.exports = {
   DEFAULT_PAYMENT_METHODS,
   mergeOptionsWithDefaults,
   listTransactions,
+  listTransactionsPage,
   getTransactionOptions,
   getTransactionById,
   createTransaction,
   updateTransaction,
   updateStatus,
   deleteTransaction,
+  listTransactionReturns,
+  createTransactionReturn,
+  listTransactionPayments,
+  addTransactionPayment,
 };

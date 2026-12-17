@@ -1,21 +1,57 @@
-"""Entrypoint FastAPI untuk layanan AI Azrya Batik (OCR, Forecast, Insights)."""
+"""Entrypoint FastAPI untuk layanan AI & Compute Azrya Batik (internal-only)."""
 
-from fastapi import FastAPI
+import json
+import logging
+import re
+import time
+import uuid
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1 import router as internal_router
 from app.config import get_settings
-from app.routers import forecast, insights, ocr
-from app.schemas import ChatRequest, ChatResponse, ForecastRequest, ForecastResponse
 
 settings = get_settings()
+
+SERVICE_VERSION = "1.0.0"
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+logger = logging.getLogger("azrya.ai")
 
 app = FastAPI(
     title="Azrya Batik AI Service",
     description="Layanan OCR Nota Belanja, Forecasting Stok Bahan Baku, dan AI Advisor Keuangan (WastraTech Dynamics).",
-    version="1.0.0",
+    version=SERVICE_VERSION,
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+
+@app.middleware("http")
+async def request_id_and_logging(request: Request, call_next):
+    incoming = str(request.headers.get("x-request-id", "")).strip()
+    request_id = incoming if REQUEST_ID_PATTERN.match(incoming) else str(uuid.uuid4())
+    request.state.request_id = request_id
+    started = time.perf_counter()
+
+    response = await call_next(request)
+
+    response.headers["X-Request-ID"] = request_id
+
+    duration_ms = round((time.perf_counter() - started) * 1000, 2)
+    logger.info(
+        json.dumps(
+            {
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": response.status_code,
+                "duration_ms": duration_ms,
+            }
+        )
+    )
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,19 +61,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(ocr.router)
-app.include_router(forecast.router)
-app.include_router(insights.router)
-
-
-@app.post("/chat", response_model=ChatResponse, tags=["AI Insights & Asisten RAG"])
-async def chat_root_alias(payload: ChatRequest) -> ChatResponse:
-    return await insights.chat_assistant(payload)
-
-
-@app.post("/forecast", response_model=ForecastResponse, tags=["Forecast Stok"])
-async def forecast_root_alias(payload: ForecastRequest) -> ForecastResponse:
-    return await forecast.run_forecast(payload)
+# Satu-satunya permukaan API: /internal/v1 (dipanggil Node.js Core dengan X-Internal-Token).
+app.include_router(internal_router)
 
 
 @app.get("/health", tags=["Health"])
