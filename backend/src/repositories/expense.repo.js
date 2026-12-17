@@ -815,12 +815,12 @@ async function getExpenseAggregates({
   };
   if (data_origin && data_origin !== 'SEMUA') add('e.data_origin = $$', data_origin);
   if (start_date) {
-    add("e.tanggal >= ($$::date AT TIME ZONE 'Asia/Jakarta')", start_date);
+    add("e.tanggal >= ($$::date::timestamp AT TIME ZONE 'Asia/Jakarta')", start_date);
   } else if (start_date_bound instanceof Date && !Number.isNaN(start_date_bound.getTime())) {
     add('e.tanggal >= $$', start_date_bound);
   }
   if (end_date) {
-    add("e.tanggal < (($$::date + INTERVAL '1 day') AT TIME ZONE 'Asia/Jakarta')", end_date);
+    add("e.tanggal < ((($$::date + INTERVAL '1 day')::timestamp) AT TIME ZONE 'Asia/Jakarta')", end_date);
   } else if (end_date_exclusive instanceof Date && !Number.isNaN(end_date_exclusive.getTime())) {
     add('e.tanggal < $$', end_date_exclusive);
   }

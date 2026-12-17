@@ -1014,6 +1014,8 @@ test('8. Filter kalender real-time hari berjalan serta payload all_materials dan
       nama_pelanggan_anonim: 'Uji Real-Time Kalender Hari Ini',
       metode_bayar: 'transfer',
       status_bayar: 'lunas',
+      // Tanggal eksplisit WIB "hari ini" agar hasil tidak bergantung jam dinding runner (UTC/CI).
+      tanggal: todayIso,
       confirm_below_hpp: false,
       items: [
         {

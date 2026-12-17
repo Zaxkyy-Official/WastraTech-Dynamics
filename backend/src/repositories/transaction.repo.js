@@ -613,12 +613,12 @@ function buildDashboardAggFilters({
   if (data_origin && data_origin !== 'SEMUA') add('t.data_origin = $$', data_origin);
   if (pelanggan_tipe && pelanggan_tipe !== 'SEMUA') add('t.pelanggan_tipe = $$', pelanggan_tipe);
   if (start_date) {
-    add("t.tanggal >= ($$::date AT TIME ZONE 'Asia/Jakarta')", start_date);
+    add("t.tanggal >= ($$::date::timestamp AT TIME ZONE 'Asia/Jakarta')", start_date);
   } else if (start_date_bound instanceof Date && !Number.isNaN(start_date_bound.getTime())) {
     add('t.tanggal >= $$', start_date_bound);
   }
   if (end_date) {
-    add("t.tanggal < (($$::date + INTERVAL '1 day') AT TIME ZONE 'Asia/Jakarta')", end_date);
+    add("t.tanggal < ((($$::date + INTERVAL '1 day')::timestamp) AT TIME ZONE 'Asia/Jakarta')", end_date);
   } else if (end_date_exclusive instanceof Date && !Number.isNaN(end_date_exclusive.getTime())) {
     add('t.tanggal < $$', end_date_exclusive);
   }
@@ -659,14 +659,16 @@ async function getDashboardAggregates(filters = {}) {
   const returnDateClauses = [];
   if (filters.start_date) {
     netParams.push(filters.start_date);
-    returnDateClauses.push(`sr.tanggal >= ($${netParams.length}::date AT TIME ZONE 'Asia/Jakarta')`);
+    returnDateClauses.push(`sr.tanggal >= ($${netParams.length}::date::timestamp AT TIME ZONE 'Asia/Jakarta')`);
   } else if (filters.start_date_bound instanceof Date && !Number.isNaN(filters.start_date_bound.getTime())) {
     netParams.push(filters.start_date_bound);
     returnDateClauses.push(`sr.tanggal >= $${netParams.length}`);
   }
   if (filters.end_date) {
     netParams.push(filters.end_date);
-    returnDateClauses.push(`sr.tanggal < (($${netParams.length}::date + INTERVAL '1 day') AT TIME ZONE 'Asia/Jakarta')`);
+    returnDateClauses.push(
+      `sr.tanggal < ((($${netParams.length}::date + INTERVAL '1 day')::timestamp) AT TIME ZONE 'Asia/Jakarta')`,
+    );
   } else if (filters.end_date_exclusive instanceof Date && !Number.isNaN(filters.end_date_exclusive.getTime())) {
     netParams.push(filters.end_date_exclusive);
     returnDateClauses.push(`sr.tanggal < $${netParams.length}`);
