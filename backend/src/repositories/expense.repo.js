@@ -4,73 +4,24 @@ const materialRepo = require('./material.repo');
 const hppRepo = require('./hpp.repo');
 const { computeWmaPrice } = require('../utils/hppCalculator');
 const { writeAuditLog } = require('../services/audit.service');
+const {
+  buildOrderBy: buildSharedOrderBy,
+  normalizePagination: normalizeSharedPagination,
+} = require('../utils/pagination');
+
+const {
+  expenseAuditSnapshot,
+  mapExpense,
+  normalizeExpenseItems,
+  toNumberOrNull,
+} = require('./expense.mapper');
 
 const ENTITY_TYPE = 'expense';
 
-function normalizeExpenseItems(rawItems = []) {
-  if (!Array.isArray(rawItems)) return [];
-  return rawItems.map((it) => {
-    const qty = Number(it.qty || 0);
-    const hargaSatuan = Number(it.harga_satuan || 0);
-    const subtotal =
-      it.subtotal !== undefined && it.subtotal !== null
-        ? Number(it.subtotal)
-        : Math.round(qty * hargaSatuan * 100) / 100;
-    return {
-      nama_bahan: it.nama_bahan || it.nama_item || 'Item Pengeluaran',
-      qty,
-      satuan: it.satuan || 'pcs',
-      harga_satuan: hargaSatuan,
-      subtotal,
-    };
-  });
-}
 
-function mapExpense(row) {
-  return {
-    id: row.id,
-    kode_pengeluaran: row.kode_pengeluaran,
-    tanggal: row.tanggal,
-    toko: row.toko,
-    kategori: row.kategori,
-    total: Number(row.total || 0),
-    sumber: row.sumber,
-    status_verifikasi: row.status_verifikasi,
-    bukti_url: row.bukti_url,
-    data_origin: row.data_origin,
-    created_by: row.created_by,
-    created_at: row.created_at,
-  };
-}
 
-function toNumberOrNull(value) {
-  if (value === null || value === undefined) return null;
-  return Number(value);
-}
 
 // H-02: snapshot audit pengeluaran (tanpa field sensitif; item dinormalisasi).
-function expenseAuditSnapshot(row, items = []) {
-  if (!row) return null;
-  return {
-    kode_pengeluaran: row.kode_pengeluaran,
-    tanggal: row.tanggal,
-    toko: row.toko,
-    kategori: row.kategori,
-    total: toNumberOrNull(row.total),
-    sumber: row.sumber,
-    status_verifikasi: row.status_verifikasi,
-    bukti_url: row.bukti_url || null,
-    data_origin: row.data_origin,
-    created_by: row.created_by || null,
-    items: (items || []).map((item) => ({
-      nama_bahan: item.nama_bahan || item.nama_item || null,
-      kategori_bahan: item.kategori_bahan || null,
-      qty: toNumberOrNull(item.qty),
-      satuan: item.satuan || null,
-      harga_satuan: toNumberOrNull(item.harga_satuan),
-    })),
-  };
-}
 
 async function attachExpenseDetails(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return [];
@@ -160,30 +111,11 @@ const LIST_MAX_LIMIT = 200;
 const LIST_LEGACY_MAX_LIMIT = 500;
 
 // K9: hanya kolom whitelist yang masuk ORDER BY; tie-break id agar halaman stabil.
-function buildOrderBy(sort) {
-  const tokens = String(sort || '')
-    .split(',')
-    .map((token) => token.trim())
-    .filter(Boolean);
-  const parts = [];
-  for (const token of tokens) {
-    const descending = token.startsWith('-');
-    const column = LIST_SORT_COLUMNS[descending ? token.slice(1) : token];
-    if (!column) continue;
-    parts.push(`${column} ${descending ? 'DESC' : 'ASC'}`);
-  }
-  if (parts.length === 0) return LIST_DEFAULT_ORDER_BY;
-  return `${parts.join(', ')}, e.id ASC`;
-}
+const buildOrderBy = (sort) =>
+  buildSharedOrderBy(sort, LIST_SORT_COLUMNS, LIST_DEFAULT_ORDER_BY, 'e.id ASC');
 
-function normalizePagination({ page, limit } = {}) {
-  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
-  const safeLimit = Math.min(
-    LIST_MAX_LIMIT,
-    Math.max(1, Number.parseInt(limit, 10) || LIST_DEFAULT_LIMIT),
-  );
-  return { page: safePage, limit: safeLimit };
-}
+const normalizePagination = (filters) =>
+  normalizeSharedPagination(filters, { defaultLimit: LIST_DEFAULT_LIMIT, maxLimit: LIST_MAX_LIMIT });
 
 // Filter dinamis berparameter $n dan ramah indeks (tanggal/status/origin).
 function buildExpenseFilters({

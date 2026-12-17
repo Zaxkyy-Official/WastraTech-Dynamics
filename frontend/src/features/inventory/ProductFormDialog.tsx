@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
@@ -39,13 +39,11 @@ interface FormValues {
 
 type FieldKey = keyof FormValues;
 
-const NUMERIC_FIELDS: FieldKey[] = ['harga_katalog', 'stok_tersedia'];
-
 const EMPTY_FORM: FormValues = {
   kode_produk: '',
   nama: '',
   kategori: PRODUCT_CATEGORIES[0],
-  harga_katalog: '0',
+  harga_katalog: '',
   satuan: 'pcs',
   stok_tersedia: '0',
   imageUrl: null,
@@ -66,7 +64,15 @@ function valuesFrom(product: Product | null): FormValues {
 
 export function validateProductField(key: FieldKey, raw: string): string | undefined {
   const value = raw.trim();
-  if (NUMERIC_FIELDS.includes(key)) {
+  if (key === 'harga_katalog') {
+    if (!value) return 'Kolom ini wajib diisi.';
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return 'Harga katalog harus lebih dari Rp0.';
+    }
+    return undefined;
+  }
+  if (key === 'stok_tersedia') {
     if (!value) return 'Kolom ini wajib diisi.';
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed < 0) return 'Nilai tidak boleh negatif.';
@@ -92,13 +98,49 @@ export function ProductFormDialog({ isOpen, product, onClose, onSaved }: Product
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+
+  const initialValues = useMemo(() => valuesFrom(product), [product]);
+  const isDirty = useMemo(
+    () =>
+      values.kode_produk !== initialValues.kode_produk ||
+      values.nama !== initialValues.nama ||
+      values.kategori !== initialValues.kategori ||
+      values.harga_katalog !== initialValues.harga_katalog ||
+      values.satuan !== initialValues.satuan ||
+      values.stok_tersedia !== initialValues.stok_tersedia ||
+      values.imageUrl !== initialValues.imageUrl,
+    [initialValues, values],
+  );
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     setValues(valuesFrom(product));
     setErrors({});
     setFormError('');
+    setShowDiscardConfirm(false);
+    const timer = window.setTimeout(() => {
+      document.getElementById('product-kode_produk')?.focus();
+    }, 20);
+    return () => window.clearTimeout(timer);
   }, [isOpen, product]);
+
+  const isBusy = isSubmitting || isUploadingPhoto;
+
+  const handleRequestClose = () => {
+    if (isBusy) return;
+    if (showDiscardConfirm) {
+      setShowDiscardConfirm(false);
+      return;
+    }
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+      window.setTimeout(() => document.getElementById('product-discard-stay')?.focus(), 20);
+      return;
+    }
+    onClose();
+  };
 
   const focusFirstError = (fieldErrors: Partial<Record<FieldKey, string>>) => {
     const first = Object.keys(fieldErrors)[0];
@@ -108,6 +150,7 @@ export function ProductFormDialog({ isOpen, product, onClose, onSaved }: Product
   const handleChange = (key: FieldKey, value: string) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
+    if (showDiscardConfirm) setShowDiscardConfirm(false);
   };
 
   const blurField = (key: FieldKey) => {
@@ -116,7 +159,9 @@ export function ProductFormDialog({ isOpen, product, onClose, onSaved }: Product
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isBusy) return;
     setFormError('');
+    setShowDiscardConfirm(false);
     const nextErrors: Partial<Record<FieldKey, string>> = {};
     const requiredKeys: FieldKey[] = ['kode_produk', 'nama', 'kategori', 'harga_katalog', 'satuan', 'stok_tersedia'];
     for (const key of requiredKeys) {
@@ -159,11 +204,10 @@ export function ProductFormDialog({ isOpen, product, onClose, onSaved }: Product
     }
   };
 
-
   return (
     <InventoryDialog
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleRequestClose}
       title={product ? `Ubah Produk "${product.nama}"` : 'Tambah Produk Katalog'}
       maxWidth="max-w-2xl"
     >
@@ -172,6 +216,37 @@ export function ProductFormDialog({ isOpen, product, onClose, onSaved }: Product
           <div role="alert" className="flex items-start gap-2 rounded-xl border border-danger-300 bg-danger-50 p-3 text-sm text-danger-900">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-700" aria-hidden="true" />
             <p>{formError}</p>
+          </div>
+        ) : null}
+
+        {showDiscardConfirm ? (
+          <div
+            role="alert"
+            className="space-y-2.5 rounded-xl border border-warning-400 bg-warning-50 p-3.5 text-sm text-warning-900"
+          >
+            <p className="font-medium">
+              Perubahan pada form produk belum disimpan. Batalkan pengisian?
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                id="product-discard-stay"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowDiscardConfirm(false)}
+              >
+                Tetap Mengisi
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  setShowDiscardConfirm(false);
+                  onClose();
+                }}
+              >
+                Ya, Batalkan
+              </Button>
+            </div>
           </div>
         ) : null}
 
@@ -220,6 +295,7 @@ export function ProductFormDialog({ isOpen, product, onClose, onSaved }: Product
           <Input
             id="product-harga_katalog"
             label="Harga Katalog (Rp)"
+            placeholder="1850000"
             inputMode="decimal"
             value={values.harga_katalog}
             onChange={(event) => handleChange('harga_katalog', event.target.value)}
@@ -241,14 +317,18 @@ export function ProductFormDialog({ isOpen, product, onClose, onSaved }: Product
           imageUrl={values.imageUrl}
           productName={values.nama || 'produk baru'}
           isDisabled={isSubmitting}
-          onChange={(nextUrl) => setValues((prev) => ({ ...prev, imageUrl: nextUrl }))}
+          onUploadingChange={setIsUploadingPhoto}
+          onChange={(nextUrl) => {
+            setValues((prev) => ({ ...prev, imageUrl: nextUrl }));
+            if (showDiscardConfirm) setShowDiscardConfirm(false);
+          }}
         />
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <Button variant="outline" onClick={handleRequestClose} disabled={isBusy}>
             Batal
           </Button>
-          <Button type="submit" variant="primary" isLoading={isSubmitting} disabled={isSubmitting}>
+          <Button type="submit" variant="primary" isLoading={isSubmitting} disabled={isBusy}>
             {product ? 'Simpan Perubahan' : 'Simpan Produk'}
           </Button>
         </div>
@@ -256,4 +336,3 @@ export function ProductFormDialog({ isOpen, product, onClose, onSaved }: Product
     </InventoryDialog>
   );
 }
-

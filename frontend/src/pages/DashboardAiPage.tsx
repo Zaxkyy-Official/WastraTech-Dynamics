@@ -3,23 +3,22 @@ import { useLocation } from 'react-router-dom';
 import {
   Download,
   ExternalLink,
-  History,
-  SlidersHorizontal,
   Upload,
 } from 'lucide-react';
-import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { Card, CardHeader } from '../components/ui/Card';
 import { AiHistoryModal } from '../components/AiHistoryModal';
 import { StreamlitAnalyticsModal } from '../components/StreamlitAnalyticsModal';
 import { UploadDataModal } from '../components/UploadDataModal';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { AuditTrailPanel } from '../features/dashboard/AuditTrailPanel';
+import { AiContextBar } from '../features/dashboard/AiContextBar';
 import { DashboardFilterCard } from '../features/dashboard/DashboardFilterCard';
+import { DashboardTabs } from '../features/dashboard/DashboardTabs';
 import { KpiCardsGrid } from '../features/dashboard/KpiCardsGrid';
 import { RagAssistantCard } from '../features/dashboard/RagAssistantCard';
 import { RevenueHppComboChart } from '../features/dashboard/RevenueHppComboChart';
+import { BestSellerCard } from '../features/dashboard/BestSellerCard';
 import { StockAlertsPanel } from '../features/dashboard/StockAlertsPanel';
 import { StockForecastCard } from '../features/dashboard/StockForecastCard';
 import { WeeklyInsightCard } from '../features/dashboard/WeeklyInsightCard';
@@ -30,7 +29,6 @@ import {
 } from '../features/dashboard/dashboardTypes';
 import { checkStreamlitHealth } from '../services/dashboardService';
 import { cn } from '../utils/cn';
-import { formatRupiah } from '../utils/formatters';
 
 interface DashboardAiPageProps {
   embedded?: boolean;
@@ -54,6 +52,7 @@ export function DashboardAiPage({ embedded = false }: DashboardAiPageProps) {
     forecasts,
     forecastTimedOut,
     isRunningForecast,
+    forecastCalculatedAt,
     insight,
     isInsightFallback,
     isLoadingInsight,
@@ -177,35 +176,7 @@ export function DashboardAiPage({ embedded = false }: DashboardAiPageProps) {
         </div>
       </header>
 
-      {/* Zona 2: Navigasi Tab Horizontal (Underline Tabs) */}
-      <div
-        role="tablist"
-        aria-label="Bagian laporan keuangan"
-        className="flex items-center gap-1 overflow-x-auto border-b border-canvas-200 sm:gap-2"
-      >
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              id={`dashboard-tab-${tab.id}`}
-              aria-selected={isActive}
-              aria-controls={`dashboard-panel-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                '-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-4 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-soga-700',
-                isActive
-                  ? 'border-soga-900 font-semibold text-forest-900'
-                  : 'border-transparent font-medium text-forest-800/70 hover:border-soga-400/60 hover:text-forest-900'
-              )}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <DashboardTabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
 
 
       {/* Zona 3 & Zona 4: Konten per Tab */}
@@ -225,38 +196,22 @@ export function DashboardAiPage({ embedded = false }: DashboardAiPageProps) {
           aria-labelledby="dashboard-tab-ai"
           className="space-y-6"
         >
-          {/* Sub-header ringkas konteks filter + tombol Riwayat AI */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-soga-600/25 bg-canvas-100/75 px-4 py-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-forest-800">
-              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-soga-700" aria-hidden="true" />
-              <span className="tabular-nums">
-                Konteks:{' '}
-                <strong className="font-semibold text-forest-900">
-                  {resolvedPeriod.chip_label} ({resolvedPeriod.range_label})
-                </strong>
-                {filters.kategori !== 'ALL' ? ` • ${kategoriLabel}` : ''}
-                {filters.segmen !== 'ALL' ? ` • ${filters.segmen}` : ''}
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveTab('summary')}
-                className="font-semibold text-soga-900 underline decoration-soga-600/60 underline-offset-2 hover:text-soga-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-soga-700"
-              >
-                Ubah Filter
-              </button>
-            </div>
-
-            <Button variant="outline" size="sm" onClick={() => setIsHistoryOpen(true)}>
-              <History className="h-4 w-4" aria-hidden="true" />
-              <span>Riwayat AI</span>
-            </Button>
-          </div>
+          <AiContextBar
+            periodLabel={resolvedPeriod.chip_label}
+            rangeLabel={resolvedPeriod.range_label}
+            kategori={filters.kategori}
+            kategoriLabel={kategoriLabel}
+            segmen={filters.segmen}
+            onBackToSummary={() => setActiveTab('summary')}
+            onOpenHistory={() => setIsHistoryOpen(true)}
+          />
 
           <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
             <StockForecastCard
               forecasts={forecasts}
               forecastTimedOut={forecastTimedOut}
               isRunning={isRunningForecast}
+              lastCalculatedAt={forecastCalculatedAt}
               onRunForecast={handleRunForecast}
               onRetry={refresh}
             />
@@ -317,35 +272,7 @@ export function DashboardAiPage({ embedded = false }: DashboardAiPageProps) {
               }
             />
 
-            <Card className="lg:col-span-5">
-              <CardHeader title="Produk terlaris" action={<Badge variant="soga">Top Katalog</Badge>} />
-              <div className="mt-4 space-y-3">
-                {dashData.produk_terlaris.length === 0 ? (
-                  <p className="rounded-xl bg-canvas-100 p-4 text-xs text-forest-800/85">
-                    Belum ada penjualan produk pada filter yang dipilih.
-                  </p>
-                ) : (
-                  dashData.produk_terlaris.map((prod, idx) => (
-                    <div
-                      key={prod.nama}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-canvas-200 bg-canvas-50/70 px-3.5 py-2.5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-forest-900">
-                          {idx + 1}. {prod.nama}
-                        </p>
-                        <p className="text-xs tabular-nums text-forest-800/80">
-                          {prod.terjual} unit • Segmen {prod.segmen}
-                        </p>
-                      </div>
-                      <span className="shrink-0 font-sans text-sm font-bold tabular-nums text-forest-900">
-                        {formatRupiah(prod.omzet)}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </Card>
+            <BestSellerCard products={dashData.produk_terlaris} />
           </div>
         </div>
       )}

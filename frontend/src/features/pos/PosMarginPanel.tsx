@@ -6,7 +6,7 @@ import { Input, NumberInput, Select } from '../../components/ui/Input';
 import type { PosPaymentStatus, PosTransaction } from '../../services/posService';
 import { SEGMENT_OPTIONS_POS, type PosFieldErrors } from './usePosFeature';
 import { cn } from '../../utils/cn';
-import { formatPercent, formatRupiah } from '../../utils/formatters';
+import { formatRupiah } from '../../utils/formatters';
 
 const STATUS_LABEL: Record<PosPaymentStatus, string> = {
   lunas: 'Lunas',
@@ -81,12 +81,6 @@ export function PosMarginPanel({
   onOpenHistory,
   onSubmit,
 }: PosMarginPanelProps) {
-  const isLoss = totals.margin < 0;
-  const isHealthy = totals.subtotal > 0 && totals.marginPersen >= 20;
-  let badgeVariant: 'sage' | 'warning' | 'danger' = 'warning';
-  if (isLoss) badgeVariant = 'danger';
-  else if (isHealthy) badgeVariant = 'sage';
-
   const needsDueDate = statusBayar === 'dp' || statusBayar === 'belum_bayar';
   const nominal = Number(nominalDibayar) || 0;
   const sisa =
@@ -161,33 +155,12 @@ export function PosMarginPanel({
 
       <Card padding="sm" className="space-y-3">
         <div className="rounded-xl border border-soga-600/25 bg-canvas-100/80 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-semibold text-forest-900">Ringkasan</h2>
-            <Badge variant={badgeVariant}>
-              {isLoss
-                ? `Rugi ${formatPercent(totals.marginPersen)}`
-                : `Margin ${isHealthy ? 'Sehat' : 'Tipis'} ${formatPercent(totals.marginPersen, true)}`}
-            </Badge>
-          </div>
+          <h2 className="font-display text-base font-semibold text-forest-900">Ringkasan</h2>
 
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="text-xs font-medium text-forest-800/80">Total Penjualan</span>
             <span className="font-sans text-lg font-bold tabular-nums text-forest-900">
               {formatRupiah(totals.subtotal)}
-            </span>
-          </div>
-
-          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-canvas-200 pt-1.5 text-xs">
-            <span className="tabular-nums text-forest-800/80">
-              HPP: <strong className="text-forest-900">{formatRupiah(totals.totalHpp)}</strong>
-            </span>
-            <span
-              className={cn(
-                'font-sans font-bold tabular-nums',
-                isLoss ? 'text-danger-800' : 'text-success-800',
-              )}
-            >
-              Laba: {formatRupiah(totals.margin)}
             </span>
           </div>
         </div>

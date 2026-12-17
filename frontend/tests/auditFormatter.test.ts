@@ -259,3 +259,45 @@ test('WIB timestamp and relative time formatters work deterministically', () => 
     '2 jam lalu'
   );
 });
+
+test('product.create formats owner actor, badge, entity code, and Rupiah summary without raw JSON', () => {
+  const log: AuditLogInput = {
+    id: 'audit-prod-create-1',
+    actor_id: '11111111-1111-4111-8111-111111111101',
+    actor_name: 'Ibu Anik Pemilik',
+    actor_email: 'owner@azryabatik.id',
+    actor_role: 'owner',
+    action: 'product.create',
+    entity_type: 'product',
+    entity_id: PRODUCT_UUID,
+    entity_code: 'PRD-BTK-215',
+    before_json: null,
+    after_json: {
+      kode_produk: 'PRD-BTK-215',
+      nama: 'Batik Tulis Sido Mukti',
+      kategori: 'Kain Batik Tulis',
+      satuan: 'lembar',
+      harga_katalog: 1850000,
+      stok_tersedia: 10,
+      image_key: null,
+    },
+    ip: '127.0.0.1',
+    created_at: '2026-12-16T04:30:00.000Z',
+  };
+
+  const formatted = formatAuditEntry(log);
+
+  assert.equal(formatted.kind, 'create');
+  assert.equal(formatted.actionLabel, 'Tambah Produk');
+  assert.equal(formatted.actionBadgeVariant, 'sage');
+  assert.equal(formatted.entityLabel, 'Produk');
+  assert.equal(formatted.entitySubtext, 'PRD-BTK-215');
+  assert.equal(formatted.actorName, 'Ibu Anik Pemilik');
+  assert.equal(formatted.actorRoleLabel, 'Pemilik');
+  assert.equal(formatted.isSystemActor, false);
+  assert.ok(!formatted.summary.includes('{'), formatted.summary);
+  assert.ok(!formatted.summary.includes('null'), formatted.summary);
+  assert.ok(formatted.summary.includes('Batik Tulis Sido Mukti'), formatted.summary);
+  assert.ok(formatted.summary.includes('Rp 1.850.000'), formatted.summary);
+  assert.ok(formatted.summary.includes('10 lembar'), formatted.summary);
+});

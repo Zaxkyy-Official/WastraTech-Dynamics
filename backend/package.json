@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test --test-concurrency=1 tests/integration.test.js tests/hardening.test.js tests/kpi-regression.test.js tests/users.test.js tests/auth-password.test.js tests/sales-returns.test.js tests/transaction-payments.test.js tests/stock-alerts.test.js tests/audit-trail.test.js tests/dashboard-period-wib.test.js",
+    "test": "node --test --test-concurrency=1 tests/integration.test.js tests/hardening.test.js tests/kpi-regression.test.js tests/users.test.js tests/auth-password.test.js tests/sales-returns.test.js tests/transaction-payments.test.js tests/stock-alerts.test.js tests/audit-trail.test.js tests/dashboard-period-wib.test.js tests/products-catalog.test.js tests/forecast-dedup.test.js",
     "test:chaos": "node --test tests/chaos.test.js",
     "seed:users": "node scripts/seed-users.js",
     "db:migrate": "node database/migrate.js up",

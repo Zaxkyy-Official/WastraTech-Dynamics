@@ -1,9 +1,10 @@
 # DATABASE.md — Spesifikasi PostgreSQL Azrya Batik ERP
 
 **Proyek:** Azrya Batik ERP — Tim A26-CS087 (WastraTech Dynamics)
-**Versi:** 1.0 | **Tanggal:** 12 November 2026
+**Versi:** 1.1 | **Tanggal:** 16 Desember 2026
 **Database:** PostgreSQL 15+ (satu-satunya database operasional)
-**Implementasi:** `backend/database/migrations/001..008` + `backend/database/seeds/seed.js`
+**Implementasi:** `backend/database/migrations/001..010` + `backend/database/seeds/seed.js`
+**Skala data:** **18 tabel + 2 view** (15 tabel inti + `sales_returns`, `sales_return_items`, `transaction_payments`)
 **Dokumen terkait:** `PRD.md` §7, `USE_CASE_FINAL.md` §1.2/§2.1, `API_CONTRACT_CLEAN_CODE.md` §3/§4, `SECURITY_DESIGN_AUDIT.md` §6.
 
 ---
@@ -22,6 +23,7 @@
 | **Zero Sensitive Data** | Tidak ada NIK/telepon/rekening/PII pelanggan; nama pelanggan anonim; kolom sensitif impor dibuang sebelum insert. |
 | **Tanpa RLS di VPS** | Akses hanya lewat Node (single writer). Bila memakai Supabase, RLS dapat diaktifkan pada migrasi terpisah; lihat `database/supabase/README_SUPABASE.md`. |
 | **Idempotensi** | `idempotency_keys` menyimpan `Idempotency-Key` + hash request + respons, unik per user. |
+| **Dokumen append-only untuk retur & cicilan** | Retur (`sales_returns`/`sales_return_items`) dan pembayaran (`transaction_payments`) tidak menimpa transaksi asli, sehingga histori pembukuan tetap utuh dan dapat diaudit (UC-F03/F04). |
 
 **Konvensi penamaan:** `snake_case`; tabel plural; FK `<entitas>_id`; indeks `idx_<tabel>_<kolom>`; constraint `chk_|uq_|fk_`; view `v_`.
 
@@ -46,6 +48,10 @@ erDiagram
 
     products ||--o{ transaction_items : "RESTRICT"
     transactions ||--|{ transaction_items : "CASCADE"
+    transactions ||--o{ sales_returns : "RESTRICT (histori asli utuh)"
+    sales_returns ||--|{ sales_return_items : "CASCADE"
+    transaction_items ||--o{ sales_return_items : "RESTRICT"
+    transactions ||--o{ transaction_payments : "CASCADE (cicilan piutang)"
 
     users {
       uuid id PK
@@ -76,7 +82,9 @@ erDiagram
     }
 ```
 
-Kardinalitas kunci: `users 1—N transactions/expenses/audit_logs/chat_logs/idempotency_keys`; `products 1—0..1 hpp_recipes`; `hpp_recipes 1—N hpp_recipe_items`; `materials 1—N hpp_recipe_items/material_prices`; `expenses 1—N material_prices/ocr_logs`; `transactions 1—N transaction_items`; `products 1—N transaction_items`.
+Kardinalitas kunci: `users 1—N transactions/expenses/audit_logs/chat_logs/idempotency_keys`; `products 1—0..1 hpp_recipes`; `hpp_recipes 1—N hpp_recipe_items`; `materials 1—N hpp_recipe_items/material_prices`; `expenses 1—N material_prices/ocr_logs`; `transactions 1—N transaction_items/transaction_payments/sales_returns`; `sales_returns 1—N sales_return_items`; `products 1—N transaction_items/sales_return_items`.
+
+**Retur & cicilan (UC-F03/F04):** `sales_returns`/`sales_return_items` adalah **dokumen append-only**; transaksi asli tidak diubah, tetapi `transaction_items.qty` menjadi batas atas retur. `transaction_payments` mencatat setiap cicilan; `transactions.nominal_dibayar`/`sisa_tagihan`/`status_bayar` diperbarui atomik dari Σ pembayaran (sisa 0 → `lunas`).
 
 ---
 
@@ -123,6 +131,8 @@ Semua tabel memakai **PK tunggal UUID**; tidak ada primary key komposit sehingga
 | `stok_saat_ini` | `materials`, `stok_tersedia` di `products` | Stok adalah saldo berjalan, bukan turunan yang bisa direkonsiliasi tiap request | Diubah atomik bersama transaksi/pengeluaran; dikoreksi via edit/hapus |
 | `confidence`, `perlu_verifikasi` | `ocr_logs` | Bukti hasil mesin saat pemindaian | Imutabel setelah log dibuat; koreksi pengguna disimpan di `koreksi_pengguna` |
 | `isi_json`, `before_json`, `after_json` | `ai_insights`, `audit_logs` | Dokumen hasil/jejak tidak boleh berubah | Append-only; tidak di-update |
+| `harga_satuan_snapshot`, `hpp_snapshot`, `subtotal_retur` | `sales_return_items` | Nilai retur harus memakai harga/HPP saat transaksi terjadi | Snapshot permanen saat retur dibuat |
+| `total_retur`, `total_hpp_retur` | `sales_returns` | Agregat dokumen retur untuk laporan | Dihitung server (Σ baris retur); append-only |
 
 **Prinsip:** snapshot hanya ditulis pada **event bisnis** (transaksi, simpan resep, OCR), tidak pernah dihitung ulang dari master. Agregat berjalan (WMA, stok) dihitung ulang secara terkontrol dan diuji.
 
@@ -301,7 +311,7 @@ Semua tabel memakai **PK tunggal UUID**; tidak ada primary key komposit sehingga
 | periode | VARCHAR(40) | NOT NULL | — | — |
 | nilai_prediksi | NUMERIC(15,2) | NOT NULL | — | — |
 | stok_pengaman / rekomendasi_order | NUMERIC(15,2) | NOT NULL | 0 | `>= 0` |
-| mae / rmse | NUMERIC(10,4) | NOT NULL | 0 | `>= 0` |
+| `mae` / `rmse` | NUMERIC(16,4) | NOT NULL | 0 | `>= 0`; diperlebar migrasi 009 (error target penjualan dalam Rupiah) |
 | model_version | VARCHAR(60) | NOT NULL | — | — |
 | data_origin | data_origin_enum | NOT NULL | `SINTETIS` | — |
 | created_at | TIMESTAMPTZ | NOT NULL | NOW() | — |
@@ -408,8 +418,11 @@ Semua tabel memakai **PK tunggal UUID**; tidak ada primary key komposit sehingga
 | `idx_trx_payments_trx` (`transaction_id`, `tanggal_bayar DESC`) | Riwayat cicilan kronologis per transaksi |
 | `idx_trx_payments_created_by` | Jejak pencatat pembayaran (audit H-02) |
 | `idx_idempotency_expires` (partial) | Bersihkan key `processing` kedaluwarsa |
+| `uq_forecasts_scope` (`target`, `periode`, `data_origin`) | Idempotensi UC-D03: UPSERT forecast mengganti baris scope sama, bukan menumpuk; dedup baca `DISTINCT ON (target)` |
 
 **Views:** `v_financial_summary_monthly` (omzet/HPP/laba per bulan WIB + provenance) dan `v_material_stock_alerts` (status stok), keduanya `security_invoker = true`. View menjadi target migrasi agregasi dashboard dari Node ke SQL (P1).
+
+**Daftar tabel yang dikembalikan `GET /dictionary` (18):** `users`, `products`, `materials`, `material_prices`, `expenses`, `hpp_recipes`, `hpp_recipe_items`, `transactions`, `transaction_items`, `ocr_logs`, `ai_insights`, `forecasts`, `chat_logs`, `sales_returns`, `sales_return_items`, `transaction_payments`, `audit_logs`, `idempotency_keys`.
 
 **Pola query:** pagination `WHERE ... ORDER BY tanggal DESC LIMIT $1 OFFSET $2`; total dihitung terpisah; filter memakai indeks komposit; struk/laporan membaca snapshot tanpa join master.
 
@@ -427,6 +440,8 @@ Semua tabel memakai **PK tunggal UUID**; tidak ada primary key komposit sehingga
 | 006 | `006_views.sql` | 2 view `security_invoker` |
 | 007 | `007_sales_returns.sql` | `sales_returns`, `sales_return_items` + indeks UC-F03 |
 | 008 | `008_transaction_payments.sql` | `transaction_payments` + indeks cicilan UC-F04 |
+| 009 | `009_forecast_metrics_precision.sql` | `forecasts.mae`/`rmse` → `NUMERIC(16,4)` (cegah overflow SQLSTATE 22003) |
+| 010 | `010_forecast_unique_scope.sql` | Bersihkan baris ganda lalu unique index `uq_forecasts_scope (target, periode, data_origin)` untuk UPSERT idempoten UC-D03 |
 
 **Perintah (dari `backend/`):**
 ```bash

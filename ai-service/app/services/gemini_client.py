@@ -5,6 +5,7 @@ permintaan dikirim ke `{base_url}/chat/completions` dengan header Authorization 
 Nama berkas/fungsi dipertahankan agar pemanggil (insights_service, ocr_service) tidak berubah.
 """
 
+import json
 import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -58,6 +59,43 @@ def _build_content(parts: List[Dict[str, Any]]) -> Any:
     return content
 
 
+THINK_BLOCK_PATTERN = re.compile(r"<think(?:ing)?>[\s\S]*?</think(?:ing)?>", re.IGNORECASE)
+JSON_FENCE_PATTERN = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
+
+
+def _iter_json_candidates(text: str):
+    """Objek JSON kandidat dari akhir teks: prioritas fence terakhir, lalu blok {...} terakhir."""
+    for block in reversed(JSON_FENCE_PATTERN.findall(text)):
+        yield block.strip()
+    start = text.rfind("{")
+    while start != -1:
+        depth = 0
+        for idx in range(start, len(text)):
+            if text[idx] == "{":
+                depth += 1
+            elif text[idx] == "}":
+                depth -= 1
+                if depth == 0:
+                    yield text[start : idx + 1]
+                    break
+        start = text.rfind("{", 0, start)
+
+
+def extract_json_object(text: Optional[str], required_keys: Any = ()) -> Optional[Dict[str, Any]]:
+    """Ambil objek JSON jawaban nyata: buang blok reasoning ` thinking`, abaikan template di dalamnya."""
+    if not text:
+        return None
+    cleaned = THINK_BLOCK_PATTERN.sub(" ", text).strip()
+    for candidate in _iter_json_candidates(cleaned):
+        try:
+            parsed = json.loads(candidate)
+        except ValueError:
+            continue
+        if isinstance(parsed, dict) and all(key in parsed for key in required_keys):
+            return parsed
+    return None
+
+
 def _extract_text(data: Dict[str, Any]) -> Optional[str]:
     choices = data.get("choices") or []
     if not choices:
@@ -79,6 +117,7 @@ def generate_content_rest(
     timeout_seconds: float = 10.0,
     temperature: float = 0.2,
     base_url: Optional[str] = None,
+    max_tokens: Optional[int] = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     """Memanggil `/chat/completions` kompatibel OpenAI dalam satu anggaran waktu."""
     if not api_key:
@@ -90,6 +129,8 @@ def generate_content_rest(
         "messages": [{"role": "user", "content": _build_content(parts)}],
         "temperature": temperature,
     }
+    if max_tokens:
+        payload["max_tokens"] = int(max_tokens)
 
     # Daftar body: permintaan JSON ketat, lalu cadangan tanpa response_format bila provider menolaknya.
     payloads: List[Dict[str, Any]] = []
@@ -123,7 +164,7 @@ def generate_content_rest(
         except Exception:
             return None, "AI_UNAVAILABLE"
         if text:
-            return sanitize_ai_text(text), None
+            return sanitize_ai_text(THINK_BLOCK_PATTERN.sub(" ", text).strip()), None
         return None, "AI_EMPTY_RESPONSE"
     if resp.status_code == 429:
         return None, "AI_QUOTA_EXCEEDED"

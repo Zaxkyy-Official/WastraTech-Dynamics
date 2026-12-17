@@ -1,10 +1,10 @@
 # API_CONTRACT_CLEAN_CODE.md — Kontrak Backend↔Frontend & Desain Clean Code
 
 **Proyek:** Azrya Batik ERP — Tim A26-CS087 (WastraTech Dynamics)
-**Versi Kontrak:** v1.4 (v1.3 + sinkronisasi redaksi PostgreSQL 15+/15 tabel; `/dictionary` = 15 tabel)
-**Tanggal:** 12 November 2026
+**Versi Kontrak:** v1.6 (v1.5 + field aditif `target_type`/`unit`/`status` pada `/forecasts` dan dedup 1 kartu per target)
+**Tanggal:** 16 Desember 2026
 **Sifat:** Dokumen desain. Tidak mengubah source code. Menjadi acuan tunggal bentuk request/response dan konvensi kode.
-**Changelog v1.4:** `§3.1` `/dictionary` diselaraskan ke **15 tabel** (PostgreSQL 15+) agar konsisten dengan `DATABASE.md` v1.0.
+**Changelog v1.6:** `§3.8` menambah field aditif forecast (`target_type`, `unit`, `status`) dan jaminan dedup `DISTINCT ON (target)` pada `GET /forecasts` + `POST /forecasts/run`; mencatat migrasi `010_forecast_unique_scope.sql` (unique index scope forecast).
 
 ---
 
@@ -110,11 +110,15 @@ Contoh: `GET /transactions?page=2&limit=50&sort=-tanggal&status_bayar=dp&start_d
 | Bahan | `GET/POST /materials`, `GET/PUT/DELETE /materials/:id`, `GET /materials/alerts` | baca semua; tulis & alerts owner | `alerts` baca view `v_material_stock_alerts` (UC-F05) |
 | Riwayat harga | `GET /materials/:id/prices`, `POST /materials/:id/prices`, `PUT/DELETE /prices/:id` | baca semua; tulis owner | ganti nama dari `/material-prices` |
 | HPP | `POST /hpp/calculate`, `GET/POST /hpp/recipes`, `GET/PUT/DELETE /hpp/recipes/:id` | hitung/tulis owner; baca semua | — |
-| Transaksi | `GET/POST /transactions`, `GET/PUT/DELETE /transactions/:id`, `PATCH /transactions/:id/status` | semua; delete owner; edit mengikuti ownership §2.1 USE_CASE | idempotency |
+| Transaksi | `GET/POST /transactions`, `GET/PUT/DELETE /transactions/:id`, `PATCH/PUT /transactions/:id/status` | semua; delete owner; edit mengikuti ownership §2.1 USE_CASE | idempotency |
+| Retur penjualan | `GET/POST /transactions/:id/returns` | create: owner; baca: semua login | snapshot harga/HPP; append-only |
+| Cicilan piutang | `GET/POST /transactions/:id/payments` | create: owner & kasir | idempotency; nominal ≤ sisa |
+| Pengguna | `GET/POST /users`, `PUT/DELETE /users/:id`, `PATCH /users/:id/status`, `POST /users/:id/reset-password` | owner | menaikkan `token_version` |
+| Audit | `GET /audit-logs` | owner | filter entitas/aksi/pengguna |
 | Pengeluaran | `GET/POST /expenses`, `GET/PUT/DELETE /expenses/:id`, `POST /expenses/scan` | semua; delete/approve owner | scan 5 MB |
 | Bukti nota | `POST /expenses/:id/receipt`, `GET /expenses/:id/receipt` | pemilik bukti/owner | presigned ≤ 5 mnt |
-| AI | `POST /ai/chat`, `GET /ai/chat/history`, `POST /ai/insights/generate`, `GET /ai/insights`, `POST /forecasts/run`, `GET /forecasts` | owner | internal-only ke FastAPI |
-| Kamus | `GET /dictionary` | semua login | 15 tabel |
+| AI | `POST /ai/chat`, `GET /ai/chat/history`, `POST /ai/insights/generate`, `GET /ai/insights`, `POST /forecasts/run`, `GET /forecasts` | owner (seluruhnya) | internal-only ke FastAPI |
+| Kamus | `GET /dictionary` | semua login | 18 tabel |
 | Health | `GET /health` | publik | status minimal |
 
 **Alias deprecated dihapus (T-F8A-03, ARC-03):** `/chat`, `/insights/weekly`, `/forecast/stock`, `/expenses/scan-ocr`, `/material-prices/:id`, dan `/materials/prices/*` **tidak lagi dilayani**. Semua klien hanya memakai endpoint kanonik §3.1; kode `NOT_FOUND` dikembalikan untuk path lama.
@@ -173,22 +177,42 @@ Request kalkulasi: `yield_qty`, `m_target`, komponen biaya, `items[]` (`material
 | Endpoint | Request | Respons |
 |---|---|---|
 | `POST /ai/chat` | `{ pertanyaan }` (2–1000 char) | `{ chat_log }` + `ditolak_luar_konteks` |
-| `POST /ai/insights/generate` | `{ periode, data_origin }` | `{ insight: { isi_json, is_fallback } }` |
+| `POST /ai/insights/generate` | `{ periode, data_origin }` | `{ insight: { isi_json, is_fallback, prompt_version } }` |
 | `POST /forecasts/run` | `{ periode, data_origin, lead_time_hari }` | `{ forecasts[] }` |
 
 Error: 429, 503 `AI_UNAVAILABLE`/`AI_TIMEOUT`, fallback deterministik tetap 200 dengan `is_fallback: true`.
 
-### 3.9 DTO Transport (ringkas)
+**Field tambahan forecast (aditif, v1.6):** setiap item `GET /forecasts` dan `POST /forecasts/run` kini memuat `target_type` (`sales`|`material`), `unit` (`Rp` untuk omzet, `meter`/`kg` untuk bahan), dan `status` (`estimasi_penjualan` | `Habis` | `Perlu Restock` | `Aman`). Target omzet tidak pernah memakai status stok. Respons `POST /forecasts/run` dibaca ulang dari DB dengan dedup `DISTINCT ON (target)` sehingga 1 target = 1 kartu.
+
+**Jaminan kualitas ringkasan mingguan (`azrya-weekly-v4`):** backend memanggil FastAPI `POST /internal/v1/insights`; di sana output LLM di-parse dengan `extract_json_object` (strip blok `thinking`, prioritaskan JSON valid terakhir) lalu divalidasi `is_valid_weekly_insight` (menolak field kosong/placeholder seperti `...`, `N/A`, atau teks < 15 karakter). Bila gagal → 1× retry prompt koreksi → bila tetap gagal dipakai fallback deterministik berbasis angka (`is_fallback: true`, `status: fallback`). Hasil yang gagal validasi **tidak pernah** disimpan ke `ai_insights`, dan backend memvalidasi ulang sebelum `saveAiInsight` (gerbang kedua).
+
+### 3.9 Retur, cicilan, pengguna, audit (UC-F03/F04/F01/F06)
+
+| Endpoint | Request | Respons | Catatan |
+|---|---|---|---|
+| `POST /transactions/:id/returns` | `{ tanggal, alasan, items:[{ transaction_item_id, qty_retur }] }` | `201 { return }` | owner-only; qty ≤ sisa; stok kembali; transaksi asli utuh |
+| `POST /transactions/:id/payments` | `{ tanggal_bayar, nominal, metode_bayar, catatan? }` | `201 { payment, transaction }` | nominal ≤ sisa tagihan; sisa 0 → `lunas`; idempotent |
+| `GET /transactions/:id/payments` | — | `200 { payments[] }` | riwayat cicilan kronologis |
+| `POST /users` | `{ nama, email, role, password, confirm_password }` | `201 { user }` | owner; email unik; sandi ≥ 10 char |
+| `PATCH /users/:id/status` | `{ is_active }` | `200 { user }` | menaikkan `token_version`; akun sendiri ditolak |
+| `POST /users/:id/reset-password` | `{ password, confirm_password }` | `200 { user }` | memaksa relogin akun tersebut |
+| `POST /auth/password` | `{ current_password, new_password, confirm_password }` | `200 { relogin_required: true }` | sandi lama salah → 401 `current_password_invalid` |
+| `GET /audit-logs` | `?entity_type=&action=&actor_id=&page=&limit=` | `200 { logs[], meta.pagination }` | owner; before/after JSON, IP, waktu WIB |
+
+### 3.10 DTO Transport (ringkas)
 
 | DTO | Field kunci |
 |---|---|
-| `User` | `id, nama, email, role, is_active` |
+| `User` | `id, nama, email, role, is_active, must_change_password` |
 | `Product` | `id, kode_produk, nama, kategori, harga_katalog, satuan, stok_tersedia, image_url, image_key, hpp_unit_snapshot, harga_saran_snapshot` |
-| `Transaction` | `id, kode_transaksi, tanggal, pelanggan_tipe, nama_pelanggan_anonim, total, total_hpp, laba_kotor, margin_persen, metode_bayar, status_bayar, nominal_dibayar, sisa_tagihan, items[]` |
-| `Expense` | `id, kode_pengeluaran, tanggal, toko, kategori, total, sumber, status_verifikasi, bukti_url, items[]` |
+| `Transaction` | `id, kode_transaksi, tanggal, pelanggan_tipe, nama_pelanggan_anonim, total, total_hpp, laba_kotor, margin_persen, metode_bayar, status_bayar, nominal_dibayar, sisa_tagihan, tanggal_jatuh_tempo, has_return, total_retur, items[]` |
+| `TransactionPayment` | `id, tanggal_bayar, nominal, metode_bayar, catatan, created_by` |
+| `SalesReturn` | `id, kode_retur, tanggal, alasan, total_retur, total_hpp_retur, items[{ transaction_item_id, qty_retur, subtotal_retur }]` |
+| `Expense` | `id, kode_pengeluaran, tanggal, toko, kategori, total, sumber, status_verifikasi, bukti_key, items[]` |
 | `Recipe` | `id, product_id, nama_resep, yield_qty, m_target, hpp_unit_snapshot, harga_saran_snapshot, items[]` |
 | `Forecast` | `id, target, periode, nilai_prediksi, stok_pengaman, rekomendasi_order, mae, rmse, model_version` |
-| `Insight` | `id, periode, isi_json: { ringkasan, sorotan[], risiko[], rekomendasi[] }, is_fallback, status` |
+| `Insight` | `id, periode, prompt_version, isi_json: { ringkasan, sorotan[], risiko[], rekomendasi[] }, is_fallback, status` |
+| `AuditLog` | `id, actor_id, actor_nama, action, entity_type, entity_id, before_json, after_json, ip, created_at` |
 
 ---
 
@@ -212,16 +236,26 @@ export type Role = 'owner' | 'cashier';
 export type PaymentStatus = 'lunas' | 'dp' | 'belum_bayar';
 export type StockStatus = 'Aman' | 'Stok Menipis' | 'Habis';
 
-export interface User { id: string; nama: string; email: string; role: Role; is_active: boolean }
+export interface User { id: string; nama: string; email: string; role: Role; is_active: boolean;
+  must_change_password: boolean }
 export interface Product { id: string; kode_produk: string; nama: string; kategori: string;
   harga_katalog: number; satuan: string; stok_tersedia: number; image_url: string | null;
   image_key: string | null; hpp_unit_snapshot: number | null; harga_saran_snapshot: number | null }
 export interface TransactionItem { id: string; product_id: string; product_nama: string; qty: number;
   harga_satuan: number; hpp_snapshot: number; subtotal: number }
+export interface TransactionPayment { id: string; tanggal_bayar: string; nominal: number;
+  metode_bayar: string; catatan: string | null; created_by: string | null }
+export interface SalesReturnItem { transaction_item_id: string; qty_retur: number; subtotal_retur: number }
+export interface SalesReturn { id: string; kode_retur: string; tanggal: string; alasan: string;
+  total_retur: number; total_hpp_retur: number; items: SalesReturnItem[] }
 export interface Transaction { id: string; kode_transaksi: string; tanggal: string; pelanggan_tipe: string;
   nama_pelanggan_anonim: string; total: number; total_hpp: number; laba_kotor: number; margin_persen: number;
   metode_bayar: string; status_bayar: PaymentStatus; nominal_dibayar: number; sisa_tagihan: number;
-  tanggal_bayar: string | null; tanggal_jatuh_tempo: string | null; items: TransactionItem[] }
+  tanggal_bayar: string | null; tanggal_jatuh_tempo: string | null; has_return: boolean;
+  total_retur: number; items: TransactionItem[] }
+export interface AuditLog { id: string; actor_id: string | null; actor_nama: string | null; action: string;
+  entity_type: string; entity_id: string | null; before_json: unknown | null; after_json: unknown | null;
+  ip: string | null; created_at: string }
 ```
 
 **Aturan tipe:** satu file `src/types/api.ts`; **tidak** ada `any` pada payload; `unknown` hanya di boundary lalu dipersempit. Tipe dihasilkan dari OpenAPI (§7), bukan ditulis manual dua kali.
@@ -250,20 +284,16 @@ route → middleware/validate → controller → service → repository → db
 
 ```
 backend/src/
-├── app.ts|js                # komposisi middleware + route
-├── config/                  # env (Joi fail-fast), db, swagger (generated)
+├── app.js                   # komposisi middleware + route
+├── config/                  # env (Joi fail-fast), db, redis, swagger (generated)
+├── clients/                 # computeClient (HTTP internal ke FastAPI)
 ├── routes/                  # 1 file per domain
 ├── controllers/             # thin HTTP adapter
-├── services/                # business rules
+├── services/                # business rules (+ audit, cache, storage)
 ├── repositories/            # SQL only
 ├── validators/              # Joi schema (sumber kontrak)
-├── middleware/              # auth, rbac, ownership, validate, rateLimit, errorHandler
-├── clients/                 # computeClient (HTTP internal ke FastAPI)
-├── dto/                     # tipe request/response (hasil inferensi Joi)
-├── mappers/                 # row → DTO (mencegah kebocoran kolom)
-├── constants/               # kode error, enum, limit
-├── errors/                  # AppError + subclass
-└── utils/                   # murni
+├── middleware/              # auth, csrf, ownership, idempotency, validate, rateLimit, errorHandler
+└── utils/                   # response, hppCalculator, pagination, dateWib, number, actor
 ```
 
 ### 5.3 Aturan Penamaan & Gaya
@@ -317,18 +347,18 @@ export async function createAtomic(row: TransactionRow, items: TransactionItemRo
 
 ```
 frontend/src/
-├── api/            # 1 modul per domain (auth, products, transactions, …) + client.ts
-├── types/          # api.ts (generated dari OpenAPI)
-├── hooks/          # useProducts, useTransactions, … (server state)
-├── pages/          # komposisi layar, tanpa fetch langsung
+├── services/       # client (apiClient.ts) + 1 modul per domain (auth, products, transactions, …)
+├── types/          # api.ts (generated dari OpenAPI) + index.ts
+├── hooks/          # useAuth, useToast, useStockAlerts (server state)
+├── pages/          # komposisi layar, tanpa fetch langsung (9 halaman)
+├── features/       # per domain: pos/, expenses/, hpp/, inventory/, dashboard/, users/, guide/
 ├── components/     # presentational + modal; tanpa aturan bisnis
-├── context/        # Auth, Theme, Toast
-└── lib/            # errors.ts (peta kode → pesan), format.ts, dataSync.ts
+└── lib/            # errors.ts (peta kode → pesan)
 ```
 
 ### 6.2 Aturan
 
-1. **Tidak ada `axios` di komponen**; semua lewat `api/<domain>.ts` bertipe `ApiSuccess<T>`/`ApiError`.
+1. **Tidak ada `axios` di komponen**; semua lewat `services/<domain>Service.ts` bertipe `ApiSuccess<T>`/`ApiError`.
 2. **Satu peta error**: `lib/errors.ts` menerjemahkan `ApiCode` → pesan + langkah pemulihan (mengacu USE_CASE §7.5/§9.2). Tidak ada pesan hardcoded di komponen.
 3. **Session**: cookie HttpOnly; CSRF disimpan di memori (bukan `localStorage`); `401` → bersihkan state → `/login`; `403` → notice + kembali ke halaman sah.
 4. **Form**: validasi klien mengikuti skema yang sama (field-level), fokus ke field pertama yang salah; tombol terkunci selama submit.
@@ -369,7 +399,7 @@ frontend/src/
 - [ ] Pagination/filter/sort diterapkan untuk daftar > 50 baris.
 - [ ] Ownership & rate limit diperiksa di service/middleware, bukan di UI.
 - [ ] Controller tanpa SQL; service tanpa `req/res`; repository tanpa aturan bisnis.
-- [ ] FE memakai `api/<domain>.ts` + `lib/errors.ts`; tanpa `axios` di komponen.
+- [ ] FE memakai `services/<domain>Service.ts` + `lib/errors.ts`; tanpa `axios` di komponen.
 - [ ] Contract test & lint/build lulus di CI.
 
 ---
@@ -388,13 +418,13 @@ frontend/src/
 
 ### 8.2 Timeout, Retry, Fallback
 
-| Operasi | Timeout Node→FastAPI | Timeout FastAPI→Gemini | Retry | Fallback di Node |
+| Operasi | Timeout Node→FastAPI | Timeout FastAPI→LLM | Retry | Fallback di Node |
 |---|---|---|---|---|
-| OCR `/ocr` | 15 dtk | 6 dtk | **Tidak** (non-idempoten terhadap kuota) | Draf lokal `is_fallback: true` |
-| Forecast `/forecast` | 15 dtk | 6 dtk | 1× untuk 5xx/timeout | Baseline Moving Average |
-| Insights `/insights` | 15 dtk | 6 dtk | 1× | Ringkasan deterministik tanpa AI |
-| Chat `/chat` | 10 dtk | 6 dtk | 1× | Jawaban guardrail/fallback |
-| Wrangle `/wrangle` | 30 dtk | — | **Tidak** | Validasi Joi dasar di Node |
+| OCR `/internal/v1/ocr` | 15 dtk | 6 dtk | **Tidak** (non-idempoten terhadap kuota) | Draf lokal `is_fallback: true` |
+| Forecast `/internal/v1/forecast` | 15 dtk | 6 dtk | 1× untuk 5xx/timeout | Baseline Moving Average |
+| Insights `/internal/v1/insights` | 15 dtk | 7 dtk (retry koreksi bila perlu) | 1× + koreksi semantik internal | Ringkasan deterministik tanpa AI |
+| Chat `/internal/v1/chat` | 10 dtk | 6 dtk | 1× | Jawaban guardrail/fallback |
+| Wrangle `/internal/v1/wrangle` | 30 dtk | — | **Tidak** | Validasi Joi dasar di Node |
 
 Retry hanya untuk operasi **idempoten** (analisis/prediksi), dengan backoff 250 ms; tidak pernah untuk mutasi.
 
@@ -410,6 +440,8 @@ Retry hanya untuk operasi **idempoten** (analisis/prediksi), dengan backoff 250 
 | `/internal/v1/health` | GET | — | `{ status, gemini_configured, version }` |
 
 **Catatan kepemilikan logika:** normalisasi kategori bahan (`inferMaterialCategory`) dan keputusan fallback OCR berada di Node; FastAPI hanya mengembalikan data mentah terstruktur + `confidence`/`engine`. Ini menutup duplikasi di ARCHITECTURE §9.4. **HPP tidak termasuk kontrak internal** — dihitung di Node (`hppCalculator.js`, Opsi B final), sehingga `/internal/v1` tidak memiliki endpoint kalkulasi HPP.
+
+**Klien LLM (v1.5):** satu klien `app/services/gemini_client.py` untuk semua modul (OCR, ringkasan, chat) dengan protokol **chat completions kompatibel OpenAI**: `POST {LLM_BASE_URL}/chat/completions`, header `Authorization: Bearer <LLM_API_KEY>`, `temperature` per modul, `max_tokens` opsional, `response_format: json_object` (fallback tanpa itu bila provider menolak 400). Nama env `GEMINI_*` hanya kompatibilitas mundur; model default `deepseek-v4-flash-vision-exp`.
 
 ### 8.4 Skema Pydantic (kontrak internal)
 
@@ -431,8 +463,8 @@ Retry hanya untuk operasi **idempoten** (analisis/prediksi), dengan backoff 250 
 |---|---|---|
 | Validasi Pydantic gagal | 422 | `VALIDATION_ERROR` |
 | Token internal salah/hilang | 401 | `AI_UNAVAILABLE` |
-| Timeout Gemini / AbortError | 504 | `AI_TIMEOUT` |
-| Kuota Gemini habis | 429 | `AI_QUOTA_EXCEEDED` |
+| Timeout LLM / AbortError | 504 | `AI_TIMEOUT` |
+| Kuota LLM habis | 429 | `AI_QUOTA_EXCEEDED` |
 | Layanan mati / koneksi gagal | 502/503 | `AI_UNAVAILABLE` |
 | OCR confidence rendah | 200 + `perlu_verifikasi` | `OCR_LOW_CONFIDENCE` (warning) |
 | Exception tak terduga | 500 | `INTERNAL_ERROR` |

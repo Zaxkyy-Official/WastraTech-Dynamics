@@ -1,4 +1,5 @@
 ﻿const Joi = require('joi');
+const { strictDateField } = require('./dateField');
 
 const transactionItemSchema = Joi.object({
   product_id: Joi.string().uuid().required(),
@@ -6,8 +7,12 @@ const transactionItemSchema = Joi.object({
   harga_satuan: Joi.number().min(0).required(),
 });
 
+// DEF-02: alternatif string kosong/null tetap diizinkan, tetapi isi tanggal wajib kalender valid.
 const optionalDateTimeField = Joi.alternatives()
-  .try(Joi.date().iso(), Joi.string().trim().allow(''))
+  .try(
+    strictDateField().allow(''),
+    Joi.string().trim().allow('').valid(''),
+  )
   .optional()
   .allow(null);
 
@@ -35,7 +40,7 @@ const dueDateField = () =>
   });
 
 const createTransactionSchema = Joi.object({
-  tanggal: Joi.date().iso().optional(),
+  tanggal: strictDateField().optional(),
   pelanggan_tipe: Joi.string().trim().min(2).max(60).required(),
   nama_pelanggan_anonim: Joi.string().trim().min(2).max(120).required(),
   metode_bayar: Joi.string().trim().min(2).max(60).required(),
@@ -56,7 +61,7 @@ const updateTransactionStatusSchema = Joi.object({
 });
 
 const updateTransactionSchema = Joi.object({
-  tanggal: Joi.date().iso(),
+  tanggal: strictDateField(),
   pelanggan_tipe: Joi.string().trim().min(2).max(60),
   nama_pelanggan_anonim: Joi.string().trim().min(2).max(120),
   metode_bayar: Joi.string().trim().min(2).max(60),

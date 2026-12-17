@@ -216,6 +216,56 @@ test('UC-F03: retur parsial sukses memulihkan stok, transaksi utuh, dashboard ne
   assert.equal(after.kode_retur, res.json.data.kode_retur);
 });
 
+// DEF-01 (TC-033): transaksi bereturt tidak boleh dihapus -> 409 CONFLICT, stok & data utuh.
+test('DEF-01: hapus transaksi bereturt ditolak 409 CONFLICT tanpa mengubah stok/audit', async () => {
+  const stockBefore = await productStock();
+  const trx = await createTrx(3, 150000);
+  const stockAfterSale = await productStock();
+  assert.equal(stockAfterSale, stockBefore - 3);
+
+  const retur = await api(`/transactions/${trx.id}/returns`, {
+    method: 'POST',
+    cookie: ownerCookie,
+    csrf: ownerCsrf,
+    body: {
+      alasan: 'Motif tidak sesuai pesanan dinas',
+      items: [{ transaction_item_id: trx.items[0].id, qty_retur: 1 }],
+    },
+  });
+  assert.equal(retur.status, 201, retur.text);
+  const stockAfterReturn = await productStock();
+  assert.equal(stockAfterReturn, stockAfterSale + 1);
+
+  const auditBefore = await query(
+    `SELECT COUNT(*)::int AS total FROM audit_logs WHERE entity_id = $1 AND action = 'transaction.delete'`,
+    [trx.id],
+  );
+
+  const del = await api(`/transactions/${trx.id}`, {
+    method: 'DELETE',
+    cookie: ownerCookie,
+    csrf: ownerCsrf,
+  });
+  assert.equal(del.status, 409, del.text);
+  assert.equal(del.json.code, 'CONFLICT');
+  assert.match(del.json.message, /retur/i);
+  // Pesan tidak boleh membocorkan detail internal (nama tabel/constraint/SQL).
+  assert.doesNotMatch(del.json.message, /sales_return|foreign key|constraint|DELETE FROM|23503|23001/i);
+
+  // Transaksi & item tetap ada; stok tidak berubah dua kali.
+  const detail = await api(`/transactions/${trx.id}`, { cookie: ownerCookie });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.json.data.transaction.items[0].qty, 3);
+  assert.equal(await productStock(), stockAfterReturn);
+
+  const auditAfter = await query(
+    `SELECT COUNT(*)::int AS total FROM audit_logs WHERE entity_id = $1 AND action = 'transaction.delete'`,
+    [trx.id],
+  );
+  assert.equal(auditAfter.rows[0].total, auditBefore.rows[0].total);
+});
+
+
 test('UC-F03: qty retur melebihi sisa ditolak 400 VALIDATION_ERROR', async () => {
   const trx = await createTrx(3, 120000);
   const stockBefore = await productStock();

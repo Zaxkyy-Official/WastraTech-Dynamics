@@ -4359,3 +4359,71 @@ test('51. L-04 idle timeout: token tanpa aktivitas > jendela ditolak 401', async
 });
 
 
+
+// DEF-02 (TC-040b): tanggal kalender mustahil ditolak 400 di POST & PUT /expenses; valid tetap diterima.
+test('DEF-02: validasi kalender ketat pada tanggal pengeluaran (400) & tanggal valid tetap diterima', async () => {
+  const baseBody = {
+    toko: 'Toko Sumber Malam Probolinggo',
+    kategori: 'bahan_baku',
+    total: 150000,
+    sumber: 'manual',
+    items: [{ nama_bahan: 'Lilin Malam Klowong', qty: 2, satuan: 'kg', harga_satuan: 75000 }],
+  };
+
+  const invalidDates = ['2026-02-31', '2026-02-29', '2026-04-31', '2026-13-01', '2026-02-31T10:00:00+07:00'];
+  for (const tanggal of invalidDates) {
+    const res = await api('/expenses', {
+      method: 'POST',
+      token: ownerToken,
+      body: { ...baseBody, tanggal },
+    });
+    assert.equal(res.status, 400, `${tanggal} harus ditolak 400, aktual ${res.status}: ${res.text}`);
+    assert.equal(res.json.code, 'VALIDATION_ERROR');
+    assert.ok(
+      (res.json.errors || []).some((row) => row.field === 'tanggal'),
+      `errors[] harus menyorot field tanggal untuk ${tanggal}`,
+    );
+  }
+
+  // Tanggal valid (termasuk kabisat & ISO datetime) tetap diterima.
+  const validDates = ['2026-12-17', '2024-02-29', '2026-12-17T14:30:00+07:00'];
+  const createdIds = [];
+  try {
+    for (const tanggal of validDates) {
+      const res = await api('/expenses', {
+        method: 'POST',
+        token: ownerToken,
+        body: { ...baseBody, tanggal },
+      });
+      assert.equal(res.status, 201, `${tanggal} harus diterima 201, aktual ${res.status}: ${res.text}`);
+      createdIds.push(res.json.data.expense.id);
+    }
+
+    // PUT /expenses/:id juga harus menolak tanggal mustahil.
+    const putRes = await api(`/expenses/${createdIds[0]}`, {
+      method: 'PUT',
+      token: ownerToken,
+      body: { tanggal: '2026-02-31' },
+    });
+    assert.equal(putRes.status, 400, putRes.text);
+    assert.equal(putRes.json.code, 'VALIDATION_ERROR');
+    assert.ok((putRes.json.errors || []).some((row) => row.field === 'tanggal'));
+
+    // PUT dengan tanggal valid tetap diterima.
+    const putOk = await api(`/expenses/${createdIds[0]}`, {
+      method: 'PUT',
+      token: ownerToken,
+      body: { tanggal: '2026-11-30' },
+    });
+    assert.equal(putOk.status, 200, putOk.text);
+  } finally {
+    for (const id of createdIds) {
+      await query('DELETE FROM material_prices WHERE expense_id = $1', [id]).catch(() => {});
+      await query('DELETE FROM ocr_logs WHERE expense_id = $1', [id]).catch(() => {});
+      await query('DELETE FROM audit_logs WHERE entity_id = $1', [id]).catch(() => {});
+      await query('DELETE FROM expenses WHERE id = $1', [id]).catch(() => {});
+    }
+    await query(`DELETE FROM materials WHERE nama = 'Lilin Malam Klowong' AND kode_bahan LIKE 'MAT-AUTO-%'`).catch(() => {});
+  }
+});
+

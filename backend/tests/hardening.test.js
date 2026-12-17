@@ -54,6 +54,16 @@ test('CACHE-05: single-flight mendedupe loader konkuren (1 query)', async () => 
   assert.equal(calls, 1, 'loader harus dipanggil sekali untuk permintaan konkuren key sama');
 });
 
+// Filter stok wajib ikut jadi bagian key, jika tidak "Habis" dan "Tersedia" berbagi cache yang sama.
+test('CACHE-01: key productsList membedakan filter stok', () => {
+  const base = { role: 'owner', userId: 'u-1' };
+  const habis = cacheService.cacheKeys.productsList({ ...base, filters: { page: 1, limit: 20, sort: 'nama', stok: 'habis' } });
+  const tersedia = cacheService.cacheKeys.productsList({ ...base, filters: { page: 1, limit: 20, sort: 'nama', stok: 'tersedia' } });
+  const tanpaFilter = cacheService.cacheKeys.productsList({ ...base, filters: { page: 1, limit: 20, sort: 'nama' } });
+  assert.notEqual(habis, tersedia, 'stok=habis dan stok=tersedia tidak boleh memakai key sama');
+  assert.notEqual(habis, tanpaFilter, 'stok=habis dan tanpa filter tidak boleh memakai key sama');
+});
+
 test('M-06: respons /api/v1 mengirim Cache-Control no-store & Vary: Cookie', async () => {
   const res = await fetch(`${baseUrl}/health`);
   assert.equal(res.status, 200);

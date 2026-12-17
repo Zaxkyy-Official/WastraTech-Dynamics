@@ -1,8 +1,8 @@
 # USE_CASE_FINAL.md — Rancangan Use Case & User Flow Final Azrya Batik ERP
 
 **Proyek:** Azrya Batik ERP — Tim A26-CS087 (WastraTech Dynamics)
-**Versi Dokumen:** 2.9 (v2.8 + sinkronisasi redaksi PostgreSQL 15+/15 tabel/`pg_dump`/`.pgpass`; single DB) | **Tanggal:** 12 November 2026 | **Changelog:** §3
-**Dasar Penyusunan:** `README.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md` (v1.0), `DESIGN.md`, routing `frontend/src/routes/*`, endpoint `backend/src/routes/*`, `backend/src/app.js`, dan migrasi `backend/database/migrations/001..006`.
+**Versi Dokumen:** 3.0 (v2.9 + sinkronisasi implementasi: Modul F F01–F06 selesai, halaman Panduan & Riwayat Transaksi, AI provider kompatibel-OpenAI, 18 tabel) | **Tanggal:** 16 Desember 2026 | **Changelog:** §3
+**Dasar Penyusunan:** `README.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md` (v1.1), `DESIGN.md`, routing `frontend/src/routes/*`, endpoint `backend/src/routes/*`, `backend/src/app.js`, dan migrasi `backend/database/migrations/001..009`.
 **Sifat Dokumen:** Spesifikasi rancangan (single source of truth) untuk developer & reviewer. Bukan file kode; tidak ada source code aplikasi yang diubah.
 
 ---
@@ -34,8 +34,8 @@
 
 | Aktor | Identitas Teknis | Deskripsi & Tanggung Jawab | Cakupan Akses |
 |---|---|---|---|
-| **Pemilik** | `users.role = 'owner'` | Anik Suprapti. Pemilik usaha; pemegang keputusan bisnis & verifikasi data. Bertanggung jawab atas master data, HPP, laporan, AI, dan seluruh aksi destruktif. | Semua modul: Dashboard & AI, POS, OCR Nota, Kalkulator HPP, Master & Kamus Data, Panduan. CRUD penuh + Approve. |
-| **Kasir** | `users.role = 'cashier'` | Admin/Kasir Galeri. Menjalankan operasi harian: transaksi POS, pemindaian nota, koreksi data operasional. Tidak boleh mengubah master, HPP, atau menghapus data. | POS Penjualan, OCR Nota Belanja, Master & Kamus Data (**baca saja**), Panduan. Create/Update terbatas; tidak ada Delete/Approve. |
+| **Pemilik** | `users.role = 'owner'` | Anik Suprapti. Pemilik usaha; pemegang keputusan bisnis & verifikasi data. Bertanggung jawab atas master data, HPP, laporan, AI, pengguna, dan seluruh aksi destruktif. | Semua modul: Laporan (Dashboard & AI), Kasir, Riwayat Transaksi, Nota Belanja, Kalkulator HPP, Master & Kamus Data, Kelola Pengguna, Panduan. CRUD penuh + Approve + Audit Trail. |
+| **Kasir** | `users.role = 'cashier'` | Admin/Kasir Galeri. Menjalankan operasi harian: transaksi POS, pemindaian nota, koreksi data operasional, catat pelunasan piutang. Tidak boleh mengubah master, HPP, pengguna, atau menghapus data. | Kasir, Riwayat Transaksi, Nota Belanja, Master & Kamus Data (**baca saja**), Panduan. Create/Update terbatas (ownership 24 jam, approve untuk pengeluaran); tidak ada Delete/Approve/Retur. |
 | **Anonim** | Tanpa sesi (`/login`) | Pengguna belum masuk (calon pengguna, PIC saat demo). | Halaman Login, Panduan Pengguna, status kesehatan sistem (health). Tidak ada akses data. |
 | **Layanan AI & Compute (FastAPI)** | FastAPI `:8000` (internal) | Sistem pendukung **stateless**: OCR, forecast Ridge, RAG/insights, wrangling. Hanya dipanggil Node via `/internal/v1/*` dengan `X-Internal-Token`; tidak menulis DB dan tidak mengetahui identitas pengguna. | Tidak ada interaksi langsung pengguna; kegagalan ditangani fallback di Node (lihat §1.2 butir 13). |
 
@@ -91,12 +91,16 @@ Kolom: **C** = Create, **R** = Read, **U** = Update, **D** = Delete, **A** = App
 | Riwayat Harga — ubah/hapus entri | — | ✅ | ✅ | ✅ | — | — | ✅ | — | — | — |
 | HPP — hitung (preview) | ✅ | ✅ | — | — | — | — | — | — | — | — |
 | HPP — simpan/ubah/hapus resep | ✅ | ✅ | ✅ | ✅ | — | — | — | — | — | — |
-| Kamus Data (15 tabel) | — | ✅ | — | — | — | — | ✅ | — | — | — |
+| Kamus Data (18 tabel) | — | ✅ | — | — | — | — | ✅ | — | — | — |
 | Health check sistem | — | ✅ | — | — | — | — | ✅ | — | — | — |
-| Kelola pengguna *(Fase 2 — belum ada)* | ✅ | ✅ | ✅ | — | ✅ | — | — | — | — | — |
-| Retur penjualan parsial *(Fase 2 — belum ada)* | ✅ | ✅ | — | — | ✅ | — | ✅ | — | — | — |
+| Kelola pengguna (tambah/ubah/aktifkan/nonaktifkan/reset sandi/hapus) | ✅ | ✅ | ✅ | ✅ | — | — | — | — | — | — |
+| Ganti kata sandi sendiri (self-service) | — | ✅ | ✅ | — | — | — | ✅ | ✅ | — | — |
+| Retur penjualan parsial | ✅ | ✅ | — | — | ✅ | — | ✅ | — | — | — |
+| Cicilan piutang (tambah pembayaran) | — | ✅ | ✅ | — | — | — | ✅ | ✅ | — | — |
+| Notifikasi stok menipis (baca + catat pembelian) | — | ✅ | — | — | — | — | — | — | — | — |
+| Audit Trail (baca) | — | ✅ | — | — | — | — | — | — | — | — |
 
-**Catatan penyelarasan (hasil audit):** endpoint `POST /chat`, `GET /forecasts`, dan `GET /insights` saat ini masih dapat dipanggil kasir via API meskipun UI-nya hanya ada di halaman owner. Matriks di atas menetapkan target **owner-only**; backend perlu diselaraskan (`requireRole('owner')`) atau diberi permukaan UI khusus kasir. Selama belum diselaraskan, temuan ini dicatat sebagai *known gap* dan bukan hak akses resmi.
+**Catatan penyelarasan (v3.0):** seluruh fitur AI (`POST /ai/chat`, `GET /ai/chat/history`, `GET/POST /ai/insights(/generate)`, `GET/POST /forecasts(/run)`) kini **owner-only** di backend (`requireRole('owner')`), sehingga matriks di atas sesuai implementasi tanpa *known gap*.
 
 ### 2.1 Aturan Kepemilikan Data (Object-Level Policy)
 
@@ -104,7 +108,9 @@ Matriks §2 mengatur **peran**; aturan berikut mengatur **objek** (mencegah IDOR
 
 | Objek | Kasir | Pemilik | Penegakan |
 |---|---|---|---|
-| Transaksi (UC-P03/P04) | Hanya transaksi `created_by = dirinya` dan umur ≤ 24 jam; di luar itu **wajib Approve Pemilik** | Semua | Backend memeriksa `created_by` + `created_at`; pelanggaran → 403 `FORBIDDEN` |
+| Transaksi (UC-P03/P04) | Hanya transaksi `created_by = dirinya` dan umur ≤ 24 jam; di luar itu **wajib Approve Pemilik** | Semua | Backend memeriksa `created_by` + `created_at` (`middleware/ownership.js`); pelanggaran → 403 `FORBIDDEN` |
+| Retur penjualan (UC-F03) | Tidak boleh membuat retur (owner-only); boleh melihat riwayat retur | Semua | `requireRole('owner')` pada `POST /transactions/:id/returns` + audit |
+| Cicilan piutang (UC-F04) | Boleh mencatat pembayaran pada transaksi mana pun (matriks §2) | Semua | Validasi nominal ≤ sisa tagihan + audit + idempotensi |
 | Pengeluaran (UC-E04) | Hanya pengeluaran `created_by = dirinya` dan umur ≤ 24 jam | Semua | Idem |
 | Hapus transaksi/pengeluaran (P05/E06) | Tidak boleh | Semua | `requireRole('owner')` |
 | Approve pengeluaran (E05) | Tidak boleh | Semua | `requireRole('owner')` + audit |
@@ -132,9 +138,9 @@ Matriks §2 mengatur **peran**; aturan berikut mengatur **objek** (mencegah IDOR
 | 11 | Dead-end UI | Beberapa state (fallback OCR timeout, list kosong) tanpa aksi lanjut | Semua state punya aksi: Ulangi, Ganti ke Input Manual, Reset Filter, Muat Ulang, atau Kembali ke halaman aman (§7) |
 | 12 | Media upload | Label batas ukuran tidak konsisten | Standar tunggal: gambar produk ≤ 3 MB (JPG/PNG/WEBP), nota & XLSX ≤ 5 MB; pesan error menyebut batas eksak |
 | 13 | Aksi destruktif | Konfirmasi hapus tidak seragam | Semua hapus memakai modal konfirmasi bernama objek + konsekuensi (stok/WMA dikembalikan), tombol destruktif di kanan & fokus default aman |
-| 14 | Missing flows | Tidak ada kelola pengguna, ganti password, retur, cicilan piutang | Ditambahkan sebagai UC Fase 2 (F01–F06) dengan spesifikasi lengkap, ditandai belum diimplementasikan |
+| 14 | Missing flows | Tidak ada kelola pengguna, ganti password, retur, cicilan piutang | Ditambahkan sebagai UC F01–F06; **seluruhnya sudah diimplementasikan (v3.0)** dengan endpoint, UI, dan test |
 | 15 | Relasi UC | Tidak dinyatakan | Ditambahkan `<<include>>` (Login, Validasi, Konfirmasi) dan `<<extend>>` (Cetak Struk, Unggah Bukti, Konfirmasi HPP, Konfirmasi Hapus) yang eksplisit (§4) |
-| 16 | Istilah | Campuran "admin/kasir", "pemilik/owner" | Seragam: **Pemilik (owner)** dan **Kasir (cashier)**; nama menu persis seperti `AppShell.jsx` |
+| 16 | Istilah | Campuran "admin/kasir", "pemilik/owner" | Seragam: **Pemilik (owner)** dan **Kasir (cashier)**; nama menu persis seperti `Sidebar.tsx` (`NAV_ITEMS`) |
 | 17 | Error handling | Alternative flow ringkas; beberapa modul hanya menyebut "pesan standar" | Setiap modul kini memiliki blok **Error Lintas UC** (pemicu, respons, contoh pesan persis, recovery); template pesan standar §7.5; Katalog Error Global §9.2 dengan 19 kode |
 | 18 | Konsistensi UI | Pesan error bervariasi antar halaman; belum ada state crash komponen | Template pesan seragam + state **Error Boundary** pada §7.1 (layar fallback + tombol Muat Ulang) |
 | 19 | Media produk | Foto katalog tersimpan di disk lokal backend (hilang saat redeploy); belum ada cache | **UC-M11**: unggah/ganti/hapus foto ke object storage (S3/R2/MinIO) + cache Redis + varian thumbnail; catatan arsitektur §8.4; error `STORAGE_ERROR` (§9.2) |
@@ -142,7 +148,10 @@ Matriks §2 mengatur **peran**; aturan berikut mengatur **objek** (mencegah IDOR
 | 21 | Keamanan (v2.6) | Temuan P0 security review masih terbuka | Diterapkan: sesi cookie+CSRF+revocation (§1.2), ownership §2.1, audit log, rate limit per route, storage privat+EXIF, batas impor XLSX, fail-closed Redis, env fail-fast (§8.4–8.5) |
 | 22 | Arsitektur 2 service (v2.7) | Aktor AI tunggal & degradasi tidak eksplisit | Aktor **Layanan AI & Compute** + aturan degradasi (§1.2 butir 13), traceability `computeClient` (§8.2), chaos test deploy (§8.5) |
 | 23 | Keputusan HPP (v2.8) | Opsi A vs B masih terbuka | **Opsi B final**: HPP dihitung Node (`hppCalculator.js`); FastAPI tidak menangani HPP; `hpp_engine.py` referensi + golden test |
-| 24 | Redaksi database (v2.9) | Masih menyebut MySQL/XAMPP, port 3306, 14 tabel | Selaras dengan acuan final: **PostgreSQL 15+** (port 5432, `DATABASE_URL`), **15 tabel + 2 view**, `pg_dump` + `.pgpass`, label UI "PostgreSQL \| Tersinkron"; single DB (tanpa dual-DB) |
+| 24 | Redaksi database (v2.9) | Masih menyebut MySQL/XAMPP, port 3306, 14 tabel | Selaras dengan acuan final: **PostgreSQL 15+** (port 5432, `DATABASE_URL`), **18 tabel + 2 view**, `pg_dump` + `.pgpass`, label UI "PostgreSQL \| Tersinkron"; single DB (tanpa dual-DB) |
+| 25 | Modul F (v3.0) | F01–F06 dianggap Fase 2 / belum ada | **F01 kelola pengguna**, **F02 ganti sandi**, **F03 retur parsial**, **F04 cicilan piutang**, **F05 notifikasi stok**, **F06 audit trail** sudah diimplementasikan (endpoint + UI + test). Matriks §2 dan traceability §8.2 diperbarui |
+| 26 | Provider AI (v3.0) | Dokumen menyebut "Gemini Vision" sebagai satu-satunya model | Klien LLM tunggal kompatibel-OpenAI (`LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`, default `deepseek-v4-flash-vision-exp` di `https://api.dattioai.com/v1`); nama `GEMINI_*` hanya kompatibilitas mundur. Ringkasan mingguan memakai validator semantik + 1× retry + fallback deterministik |
+| 27 | Halaman & navigasi (v3.0) | 7 halaman; Panduan berupa modal | **9 halaman**: Login, Laporan (Dashboard & AI), Kasir, Riwayat Transaksi, Nota Belanja, Kalkulator HPP, Master & Kamus Data, Kelola Pengguna, Panduan (`/guide` dengan daftar isi, pencarian, accordion) |
 
 ---
 
@@ -413,7 +422,7 @@ flowchart TD
     H2 -- tidak --> H3["Validasi inline"] --> H1
     H2 -- ya --> H4["Simpan --> WMA & stok bahan dihitung ulang"]
     H4 --> C
-    C -- Kamus --> K1["Tabel 15 tabel + jumlah baris"]
+    C -- Kamus --> K1["18 tabel + jumlah baris"]
     K1 --> C
     C -- Selesai --> Z([Kembali ke halaman peran])
 ```
@@ -471,7 +480,7 @@ flowchart TD
     E2 -- sukses --> E3["Tampilkan prediksi Kain Mori/Malam + MAE/RMSE + rekomendasi order"]
     E2 -- gagal/timeout --> E4["Pesan AI_TIMEOUT + tombol Coba Lagi"] --> E
     C -- advisor --> F[Tekan Buat Ringkasan]
-    F --> F1{Kuota Gemini tersedia?}
+    F --> F1{Kuota layanan AI tersedia?}
     F1 -- ya --> F2["Insight AI tersimpan & tampil"]
     F1 -- tidak/timeout --> F3["Fallback: Ringkasan otomatis tanpa AI + badge"]
     F2 & F3 --> B
@@ -592,7 +601,7 @@ flowchart TD
 - **Goal:** Mencatat penjualan (lunas/DP/belum bayar), memotong stok produk, dan mencetak struk opsional.
 - **Precondition:** Login; minimal 1 produk berstok; produk punya `harga_katalog` (HPP snapshot opsional dan ditandai bila estimasi).
 - **Main Flow:**
-  1. Pengguna membuka **POS Penjualan**; sistem memuat katalog + 60 transaksi terbaru.
+  1. Pengguna membuka **Kasir**; sistem memuat katalog + 60 transaksi terbaru.
   2. Keranjang dimulai **kosong** dengan empty state "Keranjang masih kosong" + CTA **Pilih produk dari katalog** *(label `[PERLU KONFIRMASI]`: saat ini keranjang terisi otomatis produk pertama)*.
   3. Pengguna mencari/memfilter kategori; kartu produk menampilkan stok & harga; menekan kartu → item masuk dengan qty 1 dan badge qty tampil di kartu.
   4. Qty diubah lewat stepper +/− (input manual divalidasi saat `blur`); tombol hapus per baris menampilkan toast "Item dihapus" + **Urungkan** selama 5 detik.
@@ -724,7 +733,7 @@ flowchart TD
   1. Pengguna membuka **OCR Nota Belanja**; sistem menampilkan status layanan AI.
   2. Pengguna memilih sumber: **Ambil Foto** (kamera belakang di ponsel), **Unggah Berkas**, atau **Nota Contoh**; area unggah mencantumkan format (JPG/PNG/WEBP) dan batas 5 MB sebelum berkas dipilih.
   3. Sistem menampilkan loading ("Memproses OCR...") dan status pra-pemrosesan.
-  4. Backend meneruskan gambar ke FastAPI (Gemini Vision → Tesseract → draf lokal).
+  4. Backend meneruskan gambar ke FastAPI (LLM vision → Tesseract → draf lokal).
   5. Sistem mengisi form: toko, tanggal, kategori, daftar item, total; baris dengan confidence < 75% ditandai kuning "Perlu Verifikasi".
   6. Sistem menampilkan toast sesuai hasil (keyakinan tinggi / perlu verifikasi / draf fallback).
 - **Alternative/Error Flow:**
@@ -994,7 +1003,7 @@ flowchart TD
 
 #### UC-M10 — Lihat Kamus Data
 - **Aktor:** Pemilik, Kasir.
-- **Goal:** Memahami struktur 15 tabel beserta jumlah baris aktual.
+- **Goal:** Memahami struktur 18 tabel beserta jumlah baris aktual.
 - **Precondition:** Login; tab Kamus Data.
 - **Main Flow:**
   1. Pengguna membuka tab Kamus Data.
@@ -1185,7 +1194,7 @@ flowchart TD
 - **Precondition:** Login owner.
 - **Main Flow:**
   1. Pemilik menekan **Buat Ringkasan** → loading.
-  2. Backend mengagregasi metrik live → FastAPI → Gemini (bila kuota ada).
+  2. Backend mengagregasi metrik live → FastAPI → LLM (bila kuota ada).
   3. Insight tersimpan (`ai_insights`) dan tampil di panel + riwayat.
   4. Bila fallback: badge "Ringkasan otomatis tanpa AI" + alasan.
 - **Alternative/Error Flow:**
@@ -1243,7 +1252,7 @@ flowchart TD
 | Impor file bukan XLSX/CSV | 415/400 `VALIDATION_ERROR` | "Format berkas tidak didukung. Gunakan .xlsx, .xls, atau .csv." | Inline + panduan kolom |
 | File kosong / tidak ada baris valid | 400 `VALIDATION_ERROR` | "Tidak ada baris valid. Pastikan kolom tanggal dan total (> 0) terisi." | Inline + panduan |
 | Forecast/Advisor melewati batas waktu | Timeout `AI_TIMEOUT` | "Permintaan melebihi batas waktu. Silakan coba lagi." | Tombol **Coba Lagi**; data lama tetap tampil |
-| Kuota Gemini habis | `AI_QUOTA_EXCEEDED` → fallback | "Kuota layanan AI habis. Sistem menampilkan ringkasan otomatis tanpa AI." | Banner info + badge "Tanpa AI"; tidak ada error mengganggu |
+| Kuota layanan AI habis | `AI_QUOTA_EXCEEDED` → fallback | "Kuota layanan AI habis. Sistem menampilkan ringkasan otomatis tanpa AI." | Banner info + badge "Tanpa AI"; tidak ada error mengganggu |
 | Pertanyaan chat di luar konteks | 201 `ditolak_luar_konteks` | "Maaf, pertanyaan ini di luar cakupan saya. Coba tanya seputar HPP, margin, laporan keuangan, stok, atau panduan aplikasi." | Bubble jawaban + chip topik cepat |
 | Gangguan server saat memuat/menyimpan | 500 `INTERNAL_ERROR` | "Terjadi kendala teknis di server. Data Anda aman. Silakan coba lagi beberapa saat lagi." | ErrorState + **Coba Lagi** (GET) / toast (aksi) |
 | Backend mati / offline | Tidak ada respons | "Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi." | ErrorState + **Coba Lagi** |
@@ -1272,48 +1281,48 @@ flowchart TD
 
 ---
 
-### Modul F — Fase 2 (Belum Diimplementasikan, Rancangan Siap)
+### Modul F — Fitur Lanjutan (F01–F06, sudah diimplementasikan v3.0)
 
-> UC berikut **belum ada di codebase** dan dicatat sebagai rencana pengembangan. Spesifikasi disertakan agar scope berikutnya jelas dan tidak menimbulkan ambiguitas RBAC.
+> Seluruh UC berikut **sudah ada di codebase** (endpoint, service/repository, UI, dan test). Detail kontrak: `API_CONTRACT_CLEAN_CODE.md` §3; skema tabel: `DATABASE.md` §4.14–4.16.
 
 #### UC-F01 — Kelola Pengguna (Pemilik)
-- **Aktor:** Pemilik. **Goal:** Menambah, menonaktifkan, dan mereset akun kasir.
+- **Aktor:** Pemilik. **Goal:** Menambah, mengubah, mengaktifkan/menonaktifkan, mereset sandi, dan menghapus akun.
 - **Precondition:** Login owner.
-- **Main Flow:** Pemilik membuka menu Pengguna → tambah akun (nama/email/role/sandi awal) → sistem menyimpan `password_hash` bcrypt → akun aktif. Untuk menonaktifkan: toggle `is_active` → request berikutnya akun tersebut mendapat 401.
-- **Alternative/Error Flow:** Email duplikat (400); mencoba menonaktifkan akun sendiri (ditolak); 403 untuk kasir.
-- **Postcondition:** Akun baru/berubah langsung berlaku; login lama kadaluarsa pada request berikutnya.
+- **Main Flow:** `GET /users` (cari + filter peran/status) → `POST /users` (nama, email, peran, sandi awal ≥ 10 karakter) → `PATCH /users/:id/status` untuk aktif/nonaktif → `POST /users/:id/reset-password` → `DELETE /users/:id` dengan konfirmasi ketik ulang email.
+- **Alternative/Error Flow:** Email duplikat (400/409); menonaktifkan atau menghapus akun sendiri (400 `VALIDATION_ERROR`); 403 untuk kasir; sandi lemah (400 field-level).
+- **Postcondition:** `token_version` naik pada reset/nonaktif sehingga sesi lama ditolak 401; audit `user.create/update/status/reset_password/delete` tercatat.
 
 #### UC-F02 — Ganti Kata Sandi
 - **Aktor:** Pemilik, Kasir. **Goal:** Mengganti sandi sendiri (dan reset oleh Pemilik untuk kasir).
-- **Main Flow:** Pengguna membuka Profil → masukkan sandi lama + sandi baru (min 10 karakter) → sistem verifikasi bcrypt lama → simpan hash baru → seluruh sesi lama diarahkan login ulang.
-- **Alternative/Error Flow:** Sandi lama salah (401); sandi baru lemah (400); konfirmasi tidak cocok (inline).
-- **Postcondition:** Sandi baru aktif; sesi lama tidak valid.
+- **Main Flow:** `POST /auth/password` dengan sandi lama + sandi baru (min 10 karakter, indikator kekuatan) → verifikasi bcrypt lama → simpan hash baru + `token_version` naik → semua sesi lama keluar (relogin).
+- **Alternative/Error Flow:** Sandi lama salah (401 `UNAUTHORIZED`, `current_password_invalid`); sandi baru lemah/konfirmasi tidak cocok (400 inline); lebih dari 5 percobaan per 15 menit (429).
+- **Postcondition:** Sandi baru aktif; sesi lama tidak valid; `must_change_password` menjadi `false`.
 
 #### UC-F03 — Retur Penjualan Parsial (Pemilik)
-- **Aktor:** Pemilik. **Goal:** Mengembalikan sebagian item dengan jejak audit, tanpa menghapus transaksi asli.
-- **Main Flow:** Dari detail transaksi → **Retur** → pilih item + qty → sistem memvalidasi qty ≤ qty terjual → menambah stok kembali, mencatat dokumen retur (nominal & laba disesuaikan), dan menandai transaksi memiliki retur.
-- **Alternative/Error Flow:** Qty melebihi (400); transaksi sudah diretur penuh (409); 403 untuk kasir.
-- **Postcondition:** Stok kembali; laporan mengurangkan omzet retur; histori tetap utuh.
+- **Aktor:** Pemilik. **Goal:** Mengembalikan sebagian item dengan jejak audit tanpa menghapus transaksi asli.
+- **Main Flow:** Detail transaksi → **Retur Parsial** → isi **Qty retur** (≤ qty terjual − retur sebelumnya) + **Alasan retur** → `POST /transactions/:id/returns` → stok kembali, dokumen `sales_returns`/`sales_return_items` (snapshot harga & HPP) dibuat, transaksi ditandai **Ada Retur**.
+- **Alternative/Error Flow:** Qty melebihi sisa (400 `VALIDATION_ERROR`); semua item sudah diretur (409 `CONFLICT`); 403 untuk kasir; transaksi dengan retur tidak bisa dihapus (409).
+- **Postcondition:** Stok kembali; omzet/laba laporan dikurangi nilai retur; histori penjualan tetap utuh; audit `transaction.return` tercatat.
 
 #### UC-F04 — Catat Pelunasan Cicilan Piutang
 - **Aktor:** Pemilik, Kasir. **Goal:** Mencatat pembayaran bertahap atas transaksi DP/belum bayar.
-- **Main Flow:** Dari detail transaksi → **Tambah Pembayaran** → isi nominal (≤ sisa tagihan) → sistem menambah `nominal_dibayar`, mengurangi `sisa_tagihan`, mencatat riwayat pembayaran; bila sisa = 0 status otomatis `lunas`.
-- **Alternative/Error Flow:** Nominal > sisa (400); nominal ≤ 0 (400); transaksi sudah lunas (409).
-- **Postcondition:** Piutang dashboard akurat; riwayat pembayaran dapat diaudit.
+- **Main Flow:** Riwayat Transaksi → **Status** (atau Detail → **Tambah Pembayaran**) → isi **Nominal bayar** (≤ sisa tagihan), **Metode bayar**, **Tanggal bayar**, catatan opsional → `POST /transactions/:id/payments` (idempoten) → `nominal_dibayar` bertambah, `sisa_tagihan` berkurang, riwayat pembayaran tampil di detail.
+- **Alternative/Error Flow:** Nominal > sisa atau ≤ 0 (400); transaksi sudah lunas (409 `CONFLICT`); request ganda dengan `Idempotency-Key` sama mengembalikan respons pertama.
+- **Postcondition:** Status otomatis `lunas` saat sisa 0; piutang dashboard akurat; setiap pembayaran diaudit (`transaction.payment`).
 
 #### UC-F05 — Notifikasi Stok Menipis
 - **Aktor:** Pemilik. **Goal:** Mendapat pengingat otomatis saat stok ≤ minimum.
-- **Main Flow:** Sistem menghitung status stok (view `v_material_stock_alerts`) → menampilkan badge/kartu di dashboard + tombol **Catat Pembelian** (ke E03/M08).
-- **Alternative/Error Flow:** Tidak ada bahan menipis → panel "Semua stok aman".
-- **Postcondition:** Tidak ada perubahan data; pengguna mendapat jalan langsung ke pencatatan pembelian.
+- **Main Flow:** `GET /materials/alerts` (view `v_material_stock_alerts`) → kartu **Notifikasi Stok Menipis** menampilkan badge **Habis**/**Stok Menipis**/**Aman** + tombol **Catat Pembelian** yang membuka form manual **Nota Belanja** dengan bahan terpilih (`?mode=manual&material_id=...`).
+- **Alternative/Error Flow:** Tidak ada bahan menipis → panel "Semua stok aman"; layanan gagal → tombol **Muat Ulang**.
+- **Postcondition:** Tidak ada perubahan data otomatis; pengguna mendapat jalan langsung ke pencatatan pembelian (WMA + stok diperbarui saat nota disimpan).
 
 #### UC-F06 — Audit Trail Data Operasional
 - **Aktor:** Pemilik. **Goal:** Mengetahui siapa membuat/mengubah/menghapus data.
-- **Main Flow:** Setiap mutasi mencatat `created_by`/`updated_by` + waktu → Pemilik dapat membuka tab audit per entitas.
-- **Alternative/Error Flow:** Entri lama tanpa audit ditandai "tidak tersedia".
-- **Postcondition:** Jejak audit lengkap untuk rekonsiliasi.
+- **Main Flow:** Tab **Audit Trail** di menu **Laporan** → `GET /audit-logs` dengan filter **Jenis entitas**, **Aksi**, **Pengguna**, rentang waktu, pagination → **Detail** menampilkan nilai **Sebelum**/**Sesudah**, pengguna, waktu WIB, dan IP.
+- **Alternative/Error Flow:** Entri lama tanpa snapshot ditandai "tidak tersedia"; tab tidak dirender untuk kasir dan API menolak 403.
+- **Postcondition:** Jejak audit append-only untuk aksi finansial/destruktif (transaksi, pengeluaran, impor, retur, pembayaran, pengguna); retensi 1–2 tahun.
 
-**Error Lintas UC Modul F** (berlaku untuk UC-F01–F06; rancangan Fase 2 — wajib memenuhi standar yang sama saat diimplementasikan):
+**Error Lintas UC Modul F** (berlaku untuk UC-F01–F06):
 
 | Pemicu | Respons Sistem | Contoh Pesan ke Pengguna | Recovery |
 |---|---|---|---|
@@ -1450,13 +1459,15 @@ Berlaku untuk semua use case; revisi per use case di §12 merujuk ke nomor prins
 
 | Route | Halaman | Guard | Menu Nav | Akses |
 |---|---|---|---|---|
-| `/login` | `LoginPage.jsx` | Publik (redirect ke home peran bila sudah login) | — | Anonim, semua |
-| `/dashboard` | `DashboardPage.jsx` | `ProtectedRoute allowedRoles={['owner']}` | **Dashboard & AI** | Pemilik |
-| `/pos` | `PosPage.jsx` | `allowedRoles={['owner','cashier']}` | **POS Penjualan** | Pemilik, Kasir |
-| `/expenses/scan` | `OcrExpensesPage.jsx` | `allowedRoles={['owner','cashier']}` | **OCR Nota Belanja** | Pemilik, Kasir |
-| `/hpp-calculator` | `HppCalculatorPage.jsx` | `allowedRoles={['owner']}` | **Kalkulator HPP** | Pemilik |
-| `/inventory` | `InventoryPage.jsx` | `allowedRoles={['owner','cashier']}` | **Master & Kamus Data** | Pemilik, Kasir (tulis hanya Pemilik) |
-| `/guide` | `GuidePage.jsx` | Publik | **Panduan Pengguna** | Anonim, Pemilik, Kasir |
+| `/login` | `LoginPage.tsx` | Publik (redirect ke home peran bila sudah login) | — | Anonim, semua |
+| `/dashboard` | `DashboardAiPage.tsx` | `ProtectedRoute allowedRoles={['owner']}` | **Laporan** | Pemilik |
+| `/pos` | `PosPage.tsx` | `allowedRoles={['owner','cashier']}` | **Kasir** | Pemilik, Kasir |
+| `/pos/history` | `PosHistoryPage.tsx` | `allowedRoles={['owner','cashier']}` | via tombol **Riwayat Transaksi** di Kasir | Pemilik, Kasir |
+| `/expenses` | `ExpensesOcrPage.tsx` | `allowedRoles={['owner','cashier']}` | **Nota Belanja** | Pemilik, Kasir |
+| `/hpp` | `HppCalculatorPage.tsx` | `allowedRoles={['owner']}` | **Kalkulator HPP** | Pemilik |
+| `/inventory` | `InventoryPage.tsx` | `allowedRoles={['owner','cashier']}` | **Master & Kamus Data** | Pemilik, Kasir (tulis hanya Pemilik) |
+| `/users` | `UsersPage.tsx` | `allowedRoles={['owner']}` | **Kelola Pengguna** | Pemilik |
+| `/guide` | `GuidePage.tsx` | Publik | **Halaman Panduan Lengkap** | Anonim, Pemilik, Kasir |
 | `*` (tidak dikenal) | `DefaultRedirect` | — | — | Anonim → `/login`; owner → `/dashboard`; cashier → `/pos` |
 
 **Perilaku navigasi:** (a) route terlarang tidak error, melainkan diarahkan ke halaman aman peran; (b) menu pada `AppShell` difilter per role sehingga item terlarang tidak dirender; (c) deep link ke route owner oleh kasir tetap ditolak guard (bukan hanya disembunyikan).
@@ -1465,60 +1476,61 @@ Berlaku untuk semua use case; revisi per use case di §12 merujuk ke nomor prins
 
 | UC | Endpoint Utama | Tabel Terdampak | File Implementasi Kunci |
 |---|---|---|---|
-| UC-A01 Login | `POST /auth/login` | `users` | `LoginPage.jsx`, `AuthContext.jsx`, `services/auth.service.js`, `middleware/rateLimit.js` |
-| UC-A02 Logout | — (client-side) | — | `AuthContext.jsx` (`logout`), `AppShell.jsx` |
-| UC-A03 Sesi 401 | `GET /auth/me` + interceptor | `users` | `lib/api.js` (interceptor 401), `AuthContext.jsx` |
-| UC-A04 403 | Semua endpoint owner-only | — | `middleware/auth.js` (`requireRole`), `lib/api.js` (RECOVERY_HINTS) |
-| UC-A05 Panduan | — (statis) | — | `GuidePage.jsx` |
-| UC-P01 Checkout | `POST /transactions` | `transactions`, `transaction_items`, `products` | `PosPage.jsx`, `services/transaction.service.js`, `repositories/transaction.repo.js` |
-| UC-P02 Riwayat/Detail | `GET /transactions`, `GET /transactions/:id` | `transactions`, `transaction_items` | `PosPage.jsx`, `TransactionModals.jsx` |
-| UC-P03 Edit | `PUT /transactions/:id` | `transactions`, `transaction_items`, `products` | `TransactionModals.jsx`, `transaction.repo.js` (`updateTransactionAtomic`) |
-| UC-P04 Status bayar | `PATCH /transactions/:id/status`, `PUT /transactions/:id/status` | `transactions` | `TransactionModals.jsx`, `transaction.service.js` (`updateStatus`) |
-| UC-P05 Hapus | `DELETE /transactions/:id` | `transactions` (CASCADE), `products` | `PosPage.jsx`, `transaction.repo.js` (`deleteTransactionAtomic`) |
-| UC-P06 Cetak struk | — (client-side) | — | `ReceiptPrintModal.jsx`, `lib/receiptPrinter.js` |
-| UC-E01 Scan OCR | `POST /expenses/scan` | `ocr_logs` | `OcrExpensesPage.jsx`, `expense.service.js` (`scanReceiptWithOcr`), `expense.repo.js` (`insertOcrLog`) |
-| UC-E02 Simpan OCR | `POST /expenses` | `expenses`, `material_prices`, `materials`, `ocr_logs`, resep (snapshot) | `OcrExpensesPage.jsx`, `expense.repo.js` (`createExpenseWithMaterialUpdates`) |
-| UC-E03 Input manual | `POST /expenses` | sama dengan E02 | `OcrExpensesPage.jsx` (mode manual) |
-| UC-E04 Edit pengeluaran | `PUT /expenses/:id` | `expenses`, `material_prices`, `materials`, `ocr_logs` | `ExpenseModals.jsx`, `expense.repo.js` (`updateExpenseAtomic`) |
-| UC-E05 Approve | `PUT /expenses/:id` (`status_verifikasi`) | `expenses`, `ocr_logs` | `ExpenseModals.jsx`/`OcrExpensesPage.jsx`, `expense.service.js` |
-| UC-E06 Hapus pengeluaran | `DELETE /expenses/:id` | `expenses`, `material_prices`, `materials`, `ocr_logs` | `OcrExpensesPage.jsx`, `expense.repo.js` (`deleteExpenseAtomic`) |
-| UC-E07 Cari/Filter | `GET /expenses` | `expenses`, `material_prices`, `ocr_logs` | `ExpenseHistoryFilters.jsx`, `expense.validator.js` |
-| UC-E08 Bukti nota | *(target: `POST /expenses/:id/receipt` — belum ada)* | `expenses.bukti_url` | — (Fase 1) |
-| UC-M01..M03 Bahan | `POST /materials`, `PUT /materials/:id`, `DELETE /materials/:id` | `materials` | `InventoryPage.jsx`, `InventoryModals.jsx`, `material.service.js` |
-| UC-M04..M06 Produk | `POST /products`, `PUT /products/:id`, `DELETE /products/:id` | `products` | `InventoryPage.jsx`, `InventoryModals.jsx`, `product.service.js` |
-| UC-M07 Gambar produk | `POST /products/upload-image` | `products.image_url` | `InventoryModals.jsx`, `product.controller.js` |
-| UC-M08 Harga/WMA | `POST /materials/:id/prices` | `material_prices`, `materials` | `InventoryPage.jsx`, `material.service.js` |
-| UC-M09 Ubah/hapus harga | `PUT /material-prices/:id`, `DELETE /material-prices/:id` (alias `/materials/prices/:id`) | `material_prices`, `materials` | `InventoryModals.jsx`, `material.service.js` |
-| UC-M10 Kamus | `GET /dictionary` | information_schema (15 tabel) | `InventoryPage.jsx`, `dictionary.controller.js` |
-| UC-M11 Foto produk (object storage) | `POST /products/upload-image` (upgrade driver S3) *(target)* | `products.image_key`, `products.image_url` | `InventoryPage.jsx`, `InventoryModals.jsx`, `product.controller.js`, `services/storage.js` (baru) |
-| UC-H01 Hitung | `POST /hpp/calculate` | `materials` (baca WMA) | `HppCalculatorPage.jsx`, `hpp.service.js`, `utils/hppCalculator.js` |
-| UC-H02 Simpan resep | `POST /hpp/recipes` | `hpp_recipes`, `hpp_recipe_items`, `products` (snapshot) | `HppCalculatorPage.jsx`, `hpp.service.js`, `hpp.repo.js` |
+| UC-A01 Login | `POST /auth/login` | `users` | `LoginPage.tsx`, `hooks/useAuth.tsx`, `services/auth.service.js`, `middleware/rateLimit.js` |
+| UC-A02 Logout | `POST /auth/logout` (revoke `token_version`) | `users` | `hooks/useAuth.tsx` (`logout`), `Sidebar.tsx`, `auth.controller.js` |
+| UC-A03 Sesi 401 | `GET /auth/me` + interceptor | `users` | `services/apiClient.ts` (interceptor 401), `useAuth.tsx` |
+| UC-A04 403 | Semua endpoint owner-only | — | `middleware/auth.js` (`requireRole`), `lib/errors.ts` |
+| UC-A05 Panduan | — (statis) | — | `GuidePage.tsx`, `features/guide/*` |
+| UC-P01 Checkout | `POST /transactions` | `transactions`, `transaction_items`, `products`, `audit_logs` | `PosPage.tsx`, `services/transaction.service.js`, `repositories/transaction.repo.js` |
+| UC-P02 Riwayat/Detail | `GET /transactions`, `GET /transactions/:id` | `transactions`, `transaction_items` | `PosPage.tsx`, `PosHistoryPage.tsx`, `features/pos/modals/PosDetailModal.tsx` |
+| UC-P03 Edit | `PUT /transactions/:id` | `transactions`, `transaction_items`, `products` | `PosEditModal.tsx`, `transaction.repo.js` (`updateTransactionAtomic`) |
+| UC-P04 Status bayar | `PATCH /transactions/:id/status`, `PUT /transactions/:id/status` | `transactions`, `audit_logs` | `PosStatusModal.tsx`, `transaction.service.js` (`updateStatus`) |
+| UC-P05 Hapus | `DELETE /transactions/:id` | `transactions` (CASCADE), `products` | `PosDeleteModal.tsx`, `transaction.repo.js` (`deleteTransactionAtomic`) |
+| UC-P06 Cetak struk | — (client-side) | — | `PosReceiptModal.tsx` |
+| UC-E01 Scan OCR | `POST /expenses/scan` | `ocr_logs` | `ExpensesOcrPage.tsx`, `expense.service.js` (`scanReceiptWithOcr`), `expense.repo.js` (`insertOcrLog`) |
+| UC-E02 Simpan OCR | `POST /expenses` | `expenses`, `material_prices`, `materials`, `ocr_logs`, resep (snapshot) | `ExpenseDraftFormCard.tsx`, `expense.repo.js` (`createExpenseWithMaterialUpdates`) |
+| UC-E03 Input manual | `POST /expenses` | sama dengan E02 | `ExpensesOcrPage.tsx` (mode manual) |
+| UC-E04 Edit pengeluaran | `PUT /expenses/:id` | `expenses`, `material_prices`, `materials`, `ocr_logs` | `ExpenseDetailModal.tsx`, `expense.repo.js` (`updateExpenseAtomic`) |
+| UC-E05 Approve | `PUT /expenses/:id` (`status_verifikasi`) | `expenses`, `ocr_logs`, `audit_logs` | `ExpenseConfirmModals.tsx`, `expense.service.js` |
+| UC-E06 Hapus pengeluaran | `DELETE /expenses/:id` | `expenses`, `material_prices`, `materials`, `ocr_logs` | `ExpensesOcrPage.tsx`, `expense.repo.js` (`deleteExpenseAtomic`) |
+| UC-E07 Cari/Filter | `GET /expenses` | `expenses`, `material_prices`, `ocr_logs` | `ExpenseHistorySection.tsx`, `expense.validator.js` |
+| UC-E08 Bukti nota | `POST/GET /expenses/:id/receipt` | `expenses.bukti_key` | `expense.controller.js`, `storage.js` (presigned) |
+| UC-M01..M03 Bahan | `POST /materials`, `PUT /materials/:id`, `DELETE /materials/:id` | `materials` | `InventoryPage.tsx`, `features/inventory/MaterialsTab.tsx`, `material.service.js` |
+| UC-M04..M06 Produk | `POST /products`, `PUT /products/:id`, `DELETE /products/:id` | `products` | `InventoryPage.tsx`, `features/inventory/ProductsTab.tsx`, `product.service.js` |
+| UC-M07 Gambar produk | `POST /products/upload-image` | `products.image_key`, `products.image_url` | `ProductPhotoField.tsx`, `product.controller.js` |
+| UC-M08 Harga/WMA | `POST /materials/:id/prices` | `material_prices`, `materials` | `PricesTab.tsx`, `material.service.js` |
+| UC-M09 Ubah/hapus harga | `PUT /prices/:id`, `DELETE /prices/:id` | `material_prices`, `materials` | `PricesTab.tsx`, `material.service.js` |
+| UC-M10 Kamus | `GET /dictionary` | information_schema (18 tabel) | `InventoryPage.tsx`, `dictionary.controller.js` |
+| UC-M11 Foto produk (object storage) | `POST /products/upload-image` (driver S3) | `products.image_key`, `products.image_url` | `ProductPhotoField.tsx`, `product.controller.js`, `services/storage.js` |
+| UC-H01 Hitung | `POST /hpp/calculate` | `materials` (baca WMA) | `HppCalculatorPage.tsx`, `hpp.service.js`, `utils/hppCalculator.js` |
+| UC-H02 Simpan resep | `POST /hpp/recipes` | `hpp_recipes`, `hpp_recipe_items`, `products` (snapshot) | `HppRecipeFormSections.tsx`, `hpp.service.js`, `hpp.repo.js` |
 | UC-H03 Ubah resep | `PUT /hpp/recipes/:id` | idem H02 | idem H02 |
 | UC-H04 Hapus resep | `DELETE /hpp/recipes/:id` | `hpp_recipes` (CASCADE items) | idem H02 |
-| UC-D01 Dashboard | `GET /dashboard/summary` | agregasi `transactions`, `expenses`, `materials`, `products`, `forecasts`, `ai_insights` | `DashboardPage.jsx`, `dashboard.service.js` |
-| UC-D02 Impor | `POST /dashboard/upload-data` | `transactions` | `UploadDataModal.jsx`, `dashboard.service.js` (`importTabularTransactions`) |
-| UC-D03 Forecast | `POST /forecast/stock` (alias) / `POST /forecasts/run`; `GET /forecasts` | `forecasts` | `DashboardPage.jsx`, `ai.service.js`, `ai.repo.js` |
-| UC-D04 Advisor | `POST /insights/weekly` / `POST /ai/insights/generate`; `GET /insights/weekly` | `ai_insights` | `DashboardPage.jsx`, `ai.service.js` |
-| UC-D05 RAG Chat | `POST /chat` / `POST /ai/chat`; `GET /ai/chat/history` | `chat_logs` | `DashboardPage.jsx`, `ai.service.js` |
-| UC-D06 Riwayat AI | `GET /ai/insights`, `GET /ai/chat/history` | `ai_insights`, `chat_logs` | `AiHistoryModal.jsx` |
-| UC-D07 Streamlit | `GET /health/streamlit` | — | `DashboardPage.jsx`, `StreamlitAnalyticsModal.jsx` |
-| UC-S01 Health | `GET /health`, `GET /health/ai` | — | `AppShell.jsx`, `OcrExpensesPage.jsx`, `app.js` |
-| UC-F01..F06 Fase 2 | *(belum ada endpoint)* | `users`, retur, pembayaran, `audit_logs` | — |
+| UC-D01 Dashboard | `GET /dashboard/summary` | agregasi `transactions`, `expenses`, `materials`, `products`, `forecasts`, `ai_insights` | `DashboardAiPage.tsx`, `dashboard.service.js` |
+| UC-D02 Impor | `POST /dashboard/upload-data` | `transactions`, `audit_logs` | `components/UploadDataModal.tsx`, `dashboardImport.service.js` |
+| UC-D03 Forecast | `POST /forecasts/run`; `GET /forecasts` | `forecasts` | `DashboardAiPage.tsx`, `ai.service.js`, `ai.repo.js` |
+| UC-D04 Advisor | `POST /ai/insights/generate`; `GET /ai/insights` | `ai_insights` | `DashboardAiPage.tsx`, `WeeklyInsightCard.tsx`, `ai.service.js` |
+| UC-D05 RAG Chat | `POST /ai/chat`; `GET /ai/chat/history` | `chat_logs` | `DashboardAiPage.tsx`, `RagAssistantCard.tsx`, `ai.service.js` |
+| UC-D06 Riwayat AI | `GET /ai/insights`, `GET /ai/chat/history` | `ai_insights`, `chat_logs` | `components/AiHistoryModal.tsx` |
+| UC-D07 Streamlit | `GET /health/streamlit` | — | `DashboardAiPage.tsx`, `StreamlitAnalyticsModal.tsx` |
+| UC-S01 Health | `GET /health`, `GET /health/ai` | — | `Sidebar.tsx`, `ExpensesOcrPage.tsx`, `app.js` |
+| UC-F01..F06 Fitur lanjutan | `GET/POST/PUT/PATCH/DELETE /users`, `POST /users/:id/reset-password`, `POST /auth/password`, `GET/POST /transactions/:id/returns`, `GET/POST /transactions/:id/payments`, `GET /materials/alerts`, `GET /audit-logs` | `users`, `sales_returns`, `sales_return_items`, `transaction_payments`, `audit_logs` | `UsersPage.tsx`, `features/users/*`, `ChangePasswordDialog.tsx`, `PosReturnModal.tsx`, `features/pos/modals/PosPaymentModal.tsx`, `StockAlertsPanel.tsx`, `AuditTrailPanel.tsx`, `user.service.js`, `salesReturn.repo.js`, `transactionPayment.repo.js` |
+| Panduan Pengguna | — (halaman statis) | — | `GuidePage.tsx`, `features/guide/guideContent.ts`, `features/guide/guideReference.ts` |
 
-> Catatan v2.7: seluruh panggilan AI pada UC-D03/D04/D05 dan UC-E01 melewati Node `clients/computeClient` ke `/internal/v1/*` dengan `X-Internal-Token` + `X-Request-ID`; FastAPI tidak menulis DB. Kontrak internal: `API_CONTRACT_CLEAN_CODE.md` §8.
+> Catatan v3.0: seluruh panggilan AI pada UC-D03/D04/D05 dan UC-E01 melewati Node `clients/computeClient` ke `/internal/v1/*` dengan `X-Internal-Token` + `X-Request-ID`; FastAPI tidak menulis DB. Kontrak internal: `API_CONTRACT_CLEAN_CODE.md` §8.
 
 ### 8.3 Pemetaan Komponen UI Pendukung
 
 | Komponen/Utilitas | Fungsi | Dipakai Oleh |
 |---|---|---|
-| `AppShell.jsx` | Sidebar/mobile nav, status DB, gating menu per role | Semua halaman internal |
-| `StatePanel.jsx` | `LoadingState`, `ErrorState`, `EmptyState` seragam | Pos, Dashboard, OCR, Inventory, HPP |
-| `ToastContext.jsx` | Notifikasi sukses/gagal/warning | Semua halaman |
-| `dataSync.js` | `emitDataUpdated` + `useDataSync` (event + storage + visibility) | 4 halaman + Dashboard |
-| `StatusBadge.jsx` | Badge provenance, status bayar, status stok | POS, Dashboard, OCR |
-| `TransactionModals.jsx`, `ExpenseModals.jsx`, `InventoryModals.jsx` | Modal detail/edit/hapus/konfirmasi | Halaman terkait |
-| `lib/api.js` | Axios instance, interceptor JWT & 401, peta error | Seluruh aplikasi |
-| `lib/format.js` | Format Rupiah/angka/tanggal WIB | Seluruh aplikasi |
+| `Sidebar.tsx` | Sidebar/mobile nav, status layanan, gating menu per role | Semua halaman internal |
+| `components/ui/ErrorState.tsx`, `Skeleton.tsx` | `ErrorState` (coba lagi), skeleton grid/tabel | Pos, Laporan, Nota Belanja, Master Data, HPP |
+| `hooks/useToast.tsx` | Notifikasi sukses/gagal/warning | Semua halaman |
+| `features/inventory/dataSync.ts` | `emitDataUpdated` + listener (refresh antar-tab & visibility) | POS, Nota Belanja, Master Data, Laporan |
+| `components/ui/Badge.tsx` | Badge status bayar, status stok, status verifikasi, HPP estimasi | POS, Laporan, Nota Belanja, Master Data |
+| `features/*/modals/*`, `ExpenseConfirmModals.tsx`, `components/Modal` | Modal detail/edit/hapus/konfirmasi | Halaman terkait |
+| `services/apiClient.ts` | Axios instance (cookie + CSRF), interceptor 401/403, peta error | Seluruh aplikasi |
+| `utils/formatters.ts` | Format Rupiah/angka/tanggal WIB | Seluruh aplikasi |
 
 
 
@@ -1585,7 +1597,7 @@ Berlaku untuk semua use case; revisi per use case di §12 merujuk ke nomor prins
 | **Piutang** | Sisa tagihan pelanggan (status DP atau belum bayar). |
 | **Provenance** | Label asal data: `ASLI` (operasional nyata) atau `SINTETIS` (uji/demo). |
 | **Pelanggan anonim** | Nama pengganti tanpa PII (mis. "Dinas Daerah Probolinggo"); tidak ada data pribadi. |
-| **OCR** | Pembacaan teks dari foto nota (Gemini Vision → Tesseract → draf fallback). |
+| **OCR** | Pembacaan teks dari foto nota (LLM vision kompatibel-OpenAI → Tesseract → draf fallback). |
 | **Perlu Verifikasi** | Status baris/entri hasil OCR dengan keyakinan < 75% yang wajib diperiksa manusia. |
 | **RAG** | Retrieval-Augmented Generation: jawaban asisten berbasis basis pengetahuan + metrik live. |
 | **MAE / RMSE** | Metrik kesalahan forecast; makin kecil makin baik. |
@@ -1617,7 +1629,7 @@ Kontrak tunggal Backend ↔ Frontend. Setiap error wajib: (a) kode mesin yang st
 | `INTERNAL_ERROR` | 500 | Server/DB down, exception tak terduga | ErrorState (GET) / toast (aksi) | "Terjadi kendala teknis di server. Data Anda aman. Silakan coba lagi beberapa saat lagi." | **Coba Lagi**; form dipertahankan |
 | `STORAGE_ERROR` | 503 | Object storage down saat unggah/ganti/hapus foto | Inline + toast | "Penyimpanan foto sedang tidak tersedia. Foto lama tetap dipakai. Silakan coba lagi." | **Coba Lagi**; produk tetap tersimpan tanpa foto baru |
 | `AI_TIMEOUT` | 5xx/timeout | Layanan AI lambat/tidak merespons | Banner + toast | "Permintaan melebihi batas waktu. Silakan coba lagi." | **Coba Lagi** / Input Manual; data lama tetap tampil |
-| `AI_QUOTA_EXCEEDED` | 5xx | Kuota Gemini habis | Banner info + badge | "Kuota layanan AI habis. Sistem menampilkan ringkasan otomatis tanpa AI." | Pakai fallback; coba lagi nanti |
+| `AI_QUOTA_EXCEEDED` | 5xx | Kuota layanan AI habis | Banner info + badge | "Kuota layanan AI habis. Sistem menampilkan ringkasan otomatis tanpa AI." | Pakai fallback; coba lagi nanti |
 | `OCR_LOW_CONFIDENCE` | 200/4xx | Confidence OCR < 75% | Highlight baris + wajib verifikasi | "Beberapa baris perlu diperiksa. Angka bertanda kuning belum tentu benar." | Koreksi baris; simpan → berstatus `perlu_verifikasi` |
 | `NETWORK_ERROR` | — | Backend tidak terjangkau/offline | ErrorState (GET) / toast (aksi) | "Tidak dapat terhubung ke server. Periksa koneksi internet Anda, lalu coba lagi." | **Coba Lagi** saat koneksi pulih |
 | `TIMEOUT_ERROR` | — | Request > 20 detik | ErrorState / toast | "Permintaan melebihi batas waktu. Server mungkin sedang sibuk. Silakan coba lagi." | **Coba Lagi**; cek status data sebelum ulang |
@@ -1813,9 +1825,9 @@ Semua revisi mengacu pada 10 prinsip interaksi di §7.6. Status: **Dokumen** = s
 
 ## 13. Penutup
 
-Dokumen ini adalah acuan final untuk implementasi dan review. Setiap perubahan scope berikutnya (terutama Modul F) wajib memperbarui tabel RBAC §2, diagram §4, flow §5, dan traceability §8 secara bersamaan agar tidak terjadi drift antara rancangan dan kode.
+Dokumen ini adalah acuan final untuk implementasi dan review. Setiap perubahan scope berikutnya wajib memperbarui tabel RBAC §2, diagram §4, flow §5, dan traceability §8 secara bersamaan agar tidak terjadi drift antara rancangan dan kode.
 
-**Kepatuhan aturan:** Tidak ada file kode aplikasi yang diubah. Satu-satunya artefak yang dibuat adalah `USE_CASE_FINAL.md` (v2.5).
+**Kepatuhan aturan (v3.0):** dokumen ini diselaraskan dengan implementasi per 16 Desember 2026 (Modul F F01–F06 rilis, 18 tabel + 2 view, 9 halaman, AI owner-only, provider LLM kompatibel-OpenAI). Tidak ada file kode aplikasi yang diubah pada pembaruan dokumen ini.
 
 
 

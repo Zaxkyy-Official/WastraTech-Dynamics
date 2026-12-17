@@ -1,4 +1,8 @@
 const { query, withTransaction } = require('../config/db');
+const {
+  buildOrderBy: buildSharedOrderBy,
+  normalizePagination: normalizeSharedPagination,
+} = require('../utils/pagination');
 
 function mapMaterial(row) {
   const stok = Number(row.stok_saat_ini || 0);
@@ -82,25 +86,10 @@ function buildFilters({ kategori_bahan: kategoriBahan, q, stok } = {}) {
 }
 
 // Field di luar whitelist diabaikan di sini; service yang menolak nilai tak dikenal dengan 400 (K9).
-function buildOrderBy(sort) {
-  const tokens = String(sort || '')
-    .split(',')
-    .map((token) => token.trim())
-    .filter(Boolean);
-  const parts = [];
-  for (const token of tokens) {
-    const descending = token.startsWith('-');
-    const column = MATERIAL_SORT_COLUMNS[descending ? token.slice(1) : token];
-    if (column) parts.push(`${column} ${descending ? 'DESC' : 'ASC'}`);
-  }
-  return parts.length ? parts.join(', ') : DEFAULT_ORDER_BY;
-}
+const buildOrderBy = (sort) => buildSharedOrderBy(sort, MATERIAL_SORT_COLUMNS, DEFAULT_ORDER_BY);
 
-function normalizePagination({ page, limit } = {}) {
-  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
-  const safeLimit = Math.min(MAX_LIMIT, Math.max(1, Number.parseInt(limit, 10) || DEFAULT_LIMIT));
-  return { page: safePage, limit: safeLimit };
-}
+const normalizePagination = (filters) =>
+  normalizeSharedPagination(filters, { defaultLimit: DEFAULT_LIMIT, maxLimit: MAX_LIMIT });
 
 async function listMaterials(filters = {}) {
   const { whereSql, params } = buildFilters(filters);

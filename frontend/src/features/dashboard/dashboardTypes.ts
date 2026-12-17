@@ -92,6 +92,12 @@ export interface DashboardForecast {
   rmse: number;
   model_version: string;
   data_origin: string;
+  /** `sales` = target omzet (tanpa status stok); `material` = target bahan baku. */
+  target_type?: 'sales' | 'material';
+  /** Satuan tampilan hasil server (`Rp` untuk sales, `meter`/`kg` untuk bahan). */
+  unit?: string;
+  /** Status dari server (`estimasi_penjualan` | `Habis` | `Perlu Restock` | `Aman`). */
+  status?: string;
 }
 
 export const FORECAST_TARGET_META: Record<string, { label: string; satuan: string }> = {

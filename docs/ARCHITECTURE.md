@@ -1,29 +1,30 @@
 # ARCHITECTURE.md: Azrya Batik ERP (WastraTech Dynamics, Tim A26-CS087)
 
-> Dokumen arsitektur berbasis fakta kode per November 2026. Seluruh komponen, endpoint, dan tabel di bawah terverifikasi langsung dari source code di monorepo ini.
+> Dokumen arsitektur berbasis fakta kode per 16 Desember 2026. Seluruh komponen, endpoint, dan tabel di bawah terverifikasi langsung dari source code di monorepo ini.
 >
-> **Revisi 2.2 (12 Nov 2026):** Arsitektur backend ditetapkan menjadi **2 service**: Node.js Core (BFF, *single writer*) + FastAPI AI & Compute (*stateless*), termasuk pemilahan `data-science/`, keputusan HPP, struktur To-Be, dan rencana deploy IDCloudHost. Detail evaluasi & target ada di §9; detail kontrak internal di `API_CONTRACT_CLEAN_CODE.md` §8. **Belum ada file/folder kode yang diubah** (menunggu persetujuan).
+> **Revisi 2.2 (12 Nov 2026):** Arsitektur backend ditetapkan menjadi **2 service**: Node.js Core (BFF, *single writer*) + FastAPI AI & Compute (*stateless*), termasuk pemilahan `data-science/`, keputusan HPP, struktur To-Be, dan rencana deploy IDCloudHost. Detail evaluasi & target ada di §9; detail kontrak internal di `API_CONTRACT_CLEAN_CODE.md` §8.
 > **Amandemen 2.3 (12 Nov 2026):** **Opsi B HPP disetujui final** (HPP dihitung Node; `hpp_engine.py` hanya referensi & golden test). Tidak ada perubahan kode karena kondisi saat ini sudah sesuai. Pola deploy dan restrukturisasi folder masih menunggu keputusan.
 > **Revisi 2.4 (12 Nov 2026):** Database distandarkan **PostgreSQL 15+ saja** (dual-DB MySQL/XAMPP dihentikan). Skema dikelola migrasi berversi di `backend/database/`; sumber kebenaran data: `docs/DATABASE.md`. Detail teknis: §6.1, §7, §8.1, §9.7–§9.8.
 > **Revisi 2.5 (14 Des 2026):** Struktur To-Be §9.7 **diterapkan** (T-F8A-03, ARC-03): `ai-service/app/{api/v1, engines, schemas/}`, `backend/src/clients/computeClient.js`, alias endpoint deprecated dihapus, translator `?`→`$n` dan dependensi warisan MySQL/`google-generativeai` bersih.
+> **Revisi 2.6 (16 Des 2026):** Penyelarasan dengan implementasi terbaru: **Modul F F01–F06** (pengguna, ganti sandi, retur, cicilan, notifikasi stok, audit trail) rilis, **18 tabel + 2 view** (migrasi `001..009`), **9 halaman**, seluruh endpoint AI **owner-only**, klien LLM tunggal kompatibel-OpenAI dengan validator semantik anti-placeholder.
 
 ## 1. Ringkasan Sistem
 
-**Azrya Batik ERP** adalah platform digitalisasi UMKM batik tulis (Azrya Batik, Probolinggo) yang mencakup: **POS Penjualan**, **Kalkulator HPP dinamis (WMA)**, **Pengeluaran cerdas berbasis OCR nota**, **Dashboard finansial**, **AI Business Advisor (Gemini + RAG)**, **Forecasting stok bahan baku (Ridge regression)**, dan **Master data** (produk, bahan, kamus data, riwayat harga).
+**Azrya Batik ERP** adalah platform digitalisasi UMKM batik tulis (Azrya Batik, Probolinggo) yang mencakup: **POS Penjualan**, **Kalkulator HPP dinamis (WMA)**, **Pengeluaran cerdas berbasis OCR nota**, **Dashboard finansial**, **AI Business Advisor (LLM kompatibel-OpenAI + RAG)**, **Forecasting stok bahan baku (Ridge regression)**, **Retur & cicilan penjualan**, **Kelola pengguna**, dan **Master data** (produk, bahan, kamus data, riwayat harga).
 
 Sistem dibangun sebagai **monorepo dengan dua backend service** (bukan microservices penuh): satu SPA frontend, **Node.js Core Service** sebagai satu-satunya entry point/BFF (`/api/v1`) sekaligus *single writer* ke database, dan **FastAPI AI & Compute Service** yang *stateless* (OCR, forecast, RAG, wrangling) yang hanya dipanggil Node melalui `/internal/v1/*`. Aplikasi Streamlit dan generator data sintetis tetap **offline tools** (tidak masuk runtime). Backend berperan sebagai API Gateway ke AI service dan database; frontend tidak pernah memanggil AI service maupun database secara langsung. Detail keputusan: §9.
 
-Pola arsitektur: **Layered Monolith (Express) + Satellite Microservice (FastAPI) + SPA Client-Server**, dengan pola pendukung: Repository pattern, middleware chain (auth → validate → controller), **single database PostgreSQL 15+ dengan migrasi berversi di `backend/database/migrations`**, graceful degradation/fallback berantai (Gemini → Tesseract → draf lokal), dan provenance labeling (`ASLI`/`SINTETIS`) sesuai kebijakan Zero Sensitive Data.
+Pola arsitektur: **Layered Monolith (Express) + Satellite Microservice (FastAPI) + SPA Client-Server**, dengan pola pendukung: Repository pattern, middleware chain (auth → validate → controller), **single database PostgreSQL 15+ dengan migrasi berversi di `backend/database/migrations`**, graceful degradation/fallback berantai (LLM vision → Tesseract → draf lokal), dan provenance labeling (`ASLI`/`SINTETIS`) sesuai kebijakan Zero Sensitive Data.
 
 ## 2. Tech Stack
 
 | Komponen | Teknologi | Fungsi Spesifik di Proyek Ini |
 |---|---|---|
-| **Frontend** (`frontend/`) | React 18.3, React Router 6.28, Vite 5, Tailwind CSS 3.4, Axios | SPA 7 halaman (`/login`, `/dashboard`, `/pos`, `/expenses/scan`, `/hpp-calculator`, `/inventory`, `/guide`), Light/Dark mode, RBAC di sisi route (`ProtectedRoute`), sinkronisasi antar-tab via event `azrya:data-updated` |
+| **Frontend** (`frontend/`) | React 18.3, React Router 6.30, Vite 5, Tailwind CSS 3.4, Axios | SPA **9 halaman** (`/login`, `/dashboard`, `/pos`, `/pos/history`, `/expenses`, `/hpp`, `/inventory`, `/users`, `/guide`), tema terang berbasis token `DESIGN.md`, RBAC di sisi route (`ProtectedRoute`), sinkronisasi antar-tab via event `azrya:data-updated` |
 | **Backend** (`backend/`) | Node.js (CommonJS), Express 4.21, Joi 17, jsonwebtoken 9, bcryptjs 2.4, helmet, morgan, cors, multer, `pg`, swagger-ui-express, xlsx, `ioredis`, S3 client | **Node.js Core Service (BFF) port 4000**: satu-satunya entry point `/api/v1`, Auth/CSRF, RBAC + ownership, *single writer* PostgreSQL (`withTransaction`, `audit_logs`), Redis (cache & rate limit), Object Storage, dan `clients/computeClient` ke FastAPI |
 | **AI & Compute Service** (`ai-service/`) | Python, FastAPI 0.115+, Pydantic 2, Pillow, NumPy, scikit-learn, pytesseract, httpx, python-dotenv | **Stateless compute port 8000 (internal-only)**: `/internal/v1/ocr`, `/forecast`, `/insights`, `/chat`, `/wrangle`; mengembalikan hasil terstruktur tanpa menulis DB; dilindungi `X-Internal-Token` |
-| **LLM Eksternal** | Google Gemini REST API (`generativelanguage.googleapis.com`, model `gemini-flash-lite-latest` + rantai fallback) | Gemini Vision untuk ekstraksi nota (`config_b_gemini_vision`) dan ringkasan advisor mingguan; fallback deterministik saat kuota habis/timeout |
-| **Database** (`backend/database/`) | PostgreSQL 15+ (satu-satunya DB operasional), driver `pg`, migrasi SQL berversi | **15 tabel + 2 view** (termasuk `audit_logs`, `idempotency_keys`); skema dikelola `migrations/001..006` (up/down) + seed idempoten; sumber kebenaran: `docs/DATABASE.md` |
+| **LLM Eksternal** | Provider LLM kompatibel-OpenAI (`LLM_BASE_URL`, default `https://api.dattioai.com/v1`; `LLM_MODEL`, default `deepseek-v4-flash-vision-exp`) | Ekstraksi nota (vision), ringkasan advisor mingguan, dan chat RAG; fallback deterministik saat kuota habis/timeout; kunci dikirim di header `Authorization` |
+| **Database** (`backend/database/`) | PostgreSQL 15+ (satu-satunya DB operasional), driver `pg`, migrasi SQL berversi | **18 tabel + 2 view** (15 tabel inti + `sales_returns`, `sales_return_items`, `transaction_payments`); skema dikelola `migrations/001..009` (up/down) + seed idempoten; sumber kebenaran: `docs/DATABASE.md` |
 | **Data Science** (`data-science/`) | pandas, NumPy, scikit-learn, Streamlit, pytest | Formula HPP acuan `hpp_engine.py` (11/11 golden test), wrangling, generator 500 baris data sintetis, dashboard analitik port 8501 |
 | **Infra/Tools** | PowerShell (`start-dev.ps1`), npm scripts root (`npm run dev:all`), Vercel (`frontend/vercel.json`), Git | Orkestrasi 4 layanan lokal; frontend siap deploy statis Vercel |
 
@@ -36,22 +37,22 @@ flowchart TB
     end
 
     subgraph Frontend["Frontend :5173 (Vite SPA, React 18)"]
-        Pages["7 Halaman: Login, Dashboard, POS,<br/>OCR Expenses, HPP Calculator, Inventory, Guide"]
+        Pages["9 Halaman: Login, Laporan (Dashboard AI), POS,<br/>Riwayat Transaksi, Nota Belanja (OCR), HPP Calculator,<br/>Master & Kamus Data, Kelola Pengguna, Panduan"]
         Ctx["AuthContext / ThemeContext / ToastContext"]
         Pages --- Ctx
     end
 
     subgraph Backend["Backend :4000 (Express REST /api/v1)"]
         MW["Middleware: helmet, CORS allowlist,<br/>JWT authenticate, requireRole, Joi validate,<br/>rate limit login"]
-        Routes["Routes: auth, dashboard, products, materials,<br/>material-prices, hpp, transactions, expenses,<br/>forecasts, ai, dictionary, health"]
+        Routes["Routes: auth, dashboard, products, materials, prices,<br/>hpp, transactions (+returns/payments), expenses,<br/>forecasts, ai, users, audit-logs, dictionary, health"]
         Services["Services + Repositories<br/>(pattern berlapis)"]
         MW --> Routes --> Services
     end
 
     subgraph AIService["AI & Compute :8000 (FastAPI, internal-only)"]
-        OCR["/internal/v1/ocr<br/>Pillow + Gemini Vision / Tesseract"]
+        OCR["/internal/v1/ocr<br/>Pillow + LLM vision / Tesseract"]
         FC["/internal/v1/forecast<br/>Ridge vs Moving Average"]
-        INS["/internal/v1/insights, /chat<br/>RAG TF-IDF + intent + Gemini"]
+        INS["/internal/v1/insights, /chat<br/>RAG TF-IDF + intent + LLM"]
         WR["/internal/v1/wrangle<br/>validasi & normalisasi impor"]
     end
 
@@ -61,10 +62,10 @@ flowchart TB
         GT["Golden test HPP (CI)"]
     end
 
-    Gemini["Google Gemini REST API<br/>(eksternal)"]
+    Gemini["LLM provider (OpenAI-compatible)<br/>default: DattioAI deepseek-v4-flash-vision-exp"]
 
     subgraph Data["Data & Analitik"]
-        DB[("PostgreSQL 15+ (single DB)<br/>migrasi: backend/database<br/>15 tabel + 2 view")]
+        DB[("PostgreSQL 15+ (single DB)<br/>migrasi: backend/database<br/>18 tabel + 2 view")]
         Streamlit["Streamlit :8501 (opsional)"]
         XLSX["Unggah XLSX / CSV"]
         R[("Redis :6379<br/>cache + security (DB terpisah)")]
@@ -89,13 +90,16 @@ flowchart TB
 WastraTech-Dynamics/
 ├── frontend/                 # SPA React 18 + Vite + Tailwind (port 5173)
 │   └── src/
-│       ├── pages/            # 7 halaman: LoginPage, DashboardPage, PosPage,
-│       │                     #   OcrExpensesPage, HppCalculatorPage, InventoryPage, GuidePage
-│       ├── components/       # AppShell (sidebar/nav), modals (OCR, transaksi, inventory,
-│       │                     #   receipt print, Streamlit modal), Toast, StatePanel, dll.
-│       ├── context/          # AuthContext (sesi JWT), ThemeContext, ToastContext
-│       └── lib/              # api.js (axios + interceptor Bearer + peta error),
-│                             #   dataSync.js (event sync antar-tab), format.js, receiptPrinter.js
+│       ├── pages/            # 9 halaman: LoginPage, DashboardAiPage (Laporan),
+│       │                     #   PosPage, PosHistoryPage, ExpensesOcrPage,
+│       │                     #   HppCalculatorPage, InventoryPage, UsersPage, GuidePage
+│       ├── components/       # AppShell + Sidebar/Navbar/Footer, modal (OCR, transaksi,
+│       │                     #   inventory, receipt print, Streamlit, upload data), ErrorBoundary
+│       ├── features/         # per domain: pos/, expenses/, hpp/, inventory/, dashboard/,
+│       │                     #   users/, guide/ (konten Panduan Pengguna)
+│       ├── hooks/            # useAuth (sesi cookie+CSRF), useToast, useStockAlerts
+│       └── services/         # apiClient.ts (axios + cookie + CSRF + peta error),
+│                             #   *Service.ts per domain, mockData.ts (mode demo)
 ├── backend/                  # Express REST API (port 4000, CommonJS)
 │   ├── src/
 │   │   ├── app.js            # Komposisi middleware + pemasangan semua route + health check
@@ -109,12 +113,17 @@ WastraTech-Dynamics/
 │   │   │                     #   hpp, dashboard, ai, material, product)
 │   │   ├── repositories/     # 8 repo: akses SQL murni per domain (user, product, material,
 │   │   │                     #   expense, hpp, transaction, ai, dictionary)
-│   │   ├── middleware/       # auth.js (JWT + RBAC), validate.js (Joi),
-│   │   │                     #   rateLimit.js (in-memory), errorHandler.js
-│   │   ├── validators/       # 7 skema Joi per domain
-│   │   └── utils/            # hppCalculator.js (formula HPP), response.js (envelop sukses/error)
+│   │   ├── middleware/       # auth.js (JWT + RBAC + token_version), validate.js (Joi),
+│   │   │                     #   ownership.js (24 jam), idempotency.js, csrf.js,
+│   │   │                     #   rateLimit.js (Redis), errorHandler.js
+│   │   ├── validators/       # skema Joi per domain
+│   │   ├── clients/          # computeClient.js (HTTP ke /internal/v1 + retry idempoten)
+│   │   └── utils/            # hppCalculator.js (formula HPP), response.js (envelope sukses/error)
 │   ├── scripts/seed-users.js # Seed/upsert akun bcrypt cost 12
-│   └── tests/integration.test.js  # Node test runner
+│   ├── database/             # config.js, migrate.js, migrations/001..009, seeds/seed.js
+│   └── tests/                # integration, hardening, kpi-regression, users, auth-password,
+│                             #   sales-returns, transaction-payments, stock-alerts, audit-trail,
+│                             #   dashboard-period-wib, products-catalog
 ├── ai-service/               # FastAPI (port 8000, internal-only)
 │   ├── app/
 │   │   ├── main.py           # Entrypoint + CORS + middleware X-Request-ID (/health publik)
@@ -123,10 +132,11 @@ WastraTech-Dynamics/
 │   │   ├── core/             # security.py (X-Internal-Token)
 │   │   ├── engines/          # Algoritma murni: ocr, forecast (Ridge), rag, wrangling
 │   │   ├── services/         # Orkestrasi: ocr_service, forecast_service, insights_service,
-│   │   │                     #   gemini_client (REST httpx + rantai model)
+│   │   │                     #   gemini_client (REST httpx kompatibel-OpenAI, LLM_* env)
 │   │   ├── schemas/          # Kontrak Pydantic per domain + __init__ re-export
 │   │   └── data/rag_knowledge_base.json  # Basis pengetahuan RAG
-│   └── tests/test_ai_service.py          # pytest (termasuk 12 guardrail out-of-context)
+│   └── tests/test_ai_service.py          # pytest: OCR, forecast, insights anti-placeholder,
+│                             #   guardrail out-of-context, pemetaan upstream
 ├── data-science/             # hpp_engine.py, golden_test_hpp.py, wrangling.py,
 │                             #   generate_synthetic_data.py, streamlit_app.py, data_dictionary.md
 ├── database/                 # DIDEPREKASI (historis; skema aktif: backend/database/)
@@ -139,7 +149,7 @@ WastraTech-Dynamics/
 
 **Tanggung jawab lapisan backend** (satu arah): `routes` (definisi endpoint + middleware) → `controllers` (HTTP envelope) → `services` (aturan bisnis: timezone WIB, status pembayaran, guard jual di bawah HPP, orkestrasi AI) → `repositories` (SQL) → `config/db.js` (Pool `pg`, helper `withTransaction`). Semua respons dibungkus envelope seragam `{status, message, code, data}` oleh `utils/response.js`.
 
-**Database & migrasi (Revisi 2.4):** skema PostgreSQL dikelola di `backend/database/` (`config.js`, `migrate.js`, `migrations/001..006`, `seeds/seed.js`, `README.md`). Folder `database/` di root **dideprekasi** (referensi historis MySQL/Supabase); sumber kebenaran data adalah [`DATABASE.md`](DATABASE.md).
+**Database & migrasi (Revisi 2.5):** skema PostgreSQL dikelola di `backend/database/` (`config.js`, `migrate.js`, `migrations/001..009`, `seeds/seed.js`, `README.md`). Folder `database/` di root **dideprekasi** (referensi historis MySQL/Supabase); sumber kebenaran data adalah [`DATABASE.md`](DATABASE.md).
 
 ## 5. Alur Kerja Utama (Core Flows)
 
@@ -150,31 +160,34 @@ sequenceDiagram
     actor U as Kasir/Pemilik
     participant FE as React SPA (PosPage)
     participant BE as Express /api/v1
-    participant RL as rateLimit.js (in-memory)
+    participant RL as rateLimit.js (Redis)
     participant DB as PostgreSQL 15+
 
     U->>FE: Email + password
-    FE->>BE: POST /auth/login
-    BE->>RL: Cek 10 gagal/akun & 30 gagal/IP per 15 menit
+    FE->>BE: POST /auth/login (cookie HttpOnly + CSRF)
+    BE->>RL: Cek 10 gagal/akun & 30 gagal/IP per 15 menit (Redis)
     RL-->>BE: Lolos (atau 429 RATE_LIMITED)
     BE->>BE: Joi validate, bcrypt.compare<br/>(dummy hash bila email tak ada, anti user-enumeration)
     BE->>DB: SELECT users BY email
-    BE-->>FE: {token JWT HS256 12h, user}
-    FE->>FE: Simpan azrya_token & azrya_user di localStorage
+    BE-->>FE: 201 Set-Cookie azrya_session (JWT HS256 12h) + csrf_token
+    FE->>FE: csrf_token disimpan di memori (tidak ada token di localStorage)
 
     U->>FE: Checkout keranjang (item, qty, harga, status bayar)
-    FE->>BE: POST /transactions (Bearer token)
-    BE->>BE: authenticate: verify JWT + cek is_active di DB
+    FE->>BE: POST /transactions (cookie + X-CSRF-Token + Idempotency-Key)
+    BE->>BE: authenticate: verify JWT + cek token_version & is_active di DB
     BE->>BE: Joi validate createTransactionSchema
     BE->>DB: Lookup produk + hpp_unit_snapshot per item
     BE->>BE: Hitung total, total_hpp, laba_kotor;<br/>jika harga < HPP & tanpa confirm_below_hpp → 400 + rincian rugi
     BE->>BE: resolvePaymentAmounts: lunas / DP (default 50%) / belum_bayar, tanggal WIB
-    BE->>DB: withTransaction: INSERT transactions + transaction_items<br/>(snapshot HPP per item), kode TRX-YYYY-xxxxxx
-    BE-->>FE: 200 {transaction, below_hpp_warning}
+    BE->>DB: withTransaction: INSERT transactions + transaction_items<br/>(snapshot HPP per item), kode TRX-YYYY-xxxxxx, audit_logs
+    BE-->>FE: 201 {transaction, below_hpp_warning}
     FE->>FE: emitDataUpdated('transactions') → refresh antar-tab + cetak struk
 ```
 
-Catatan: penghapusan transaksi (`DELETE /transactions/:id`, khusus `owner`) memulihkan stok produk secara atomik di repository.
+Catatan lanjutan POS:
+- **Ubah status & pelunasan (UC-P04/F04):** `PATCH|PUT /transactions/:id/status` mengubah status; `POST /transactions/:id/payments` mencatat cicilan di `transaction_payments` (nominal > 0 dan ≤ sisa tagihan), menurunkan `sisa_tagihan`, dan otomatis menjadi `lunas` bila sisa 0.
+- **Retur parsial (UC-F03, owner):** `POST /transactions/:id/returns` memvalidasi `qty_retur ≤ qty − Σ retur sebelumnya`, mengembalikan stok, serta menulis `sales_returns`/`sales_return_items` dengan snapshot harga & HPP + audit; transaksi asli tidak diubah.
+- **Hapus transaksi** (`DELETE /transactions/:id`, owner) memulihkan stok produk secara atomik dan ditolak 409 bila transaksi sudah memiliki dokumen retur (FK `RESTRICT`).
 
 ### 5.2 Pengeluaran OCR Nota (rantai fallback 3 tingkat)
 
@@ -183,39 +196,43 @@ sequenceDiagram
     actor U as Pengguna
     participant FE as OcrExpensesPage
     participant BE as Express /expenses
-    participant AI as FastAPI /ocr/receipt
-    participant G as Gemini Vision / Tesseract
+    participant AI as FastAPI /internal/v1/ocr
+    participant G as Provider LLM vision / Tesseract
     participant DB as Database
 
     U->>FE: Unggah foto nota (JPG/PNG/WEBP ≤ 5 MB)
     FE->>BE: POST /expenses/scan (multipart, multer memoryStorage)
     BE->>BE: Validasi mime + ukuran file
     loop 2 pass × kandidat URL (127.0.0.1 ↔ localhost, timeout 4-8 s)
-        BE->>AI: fetch multipart /ocr/receipt
+        BE->>AI: fetch multipart /internal/v1/ocr (X-Internal-Token)
         AI->>AI: Pillow: auto-orient → grayscale → denoise → autocontrast → resize ≤1600px
-        AI->>G: config_b_gemini_vision (JSON terstruktur) bila GEMINI_API_KEY ada
+        AI->>G: LLM vision terstruktur (JSON) bila LLM_API_KEY ada
         G-->>AI: Item + confidence per baris
         AI-->>BE: {toko, tanggal, items, confidence, perlu_verifikasi}
     end
     alt AI service aktif
         BE-->>FE: Hasil OCR (is_fallback: false)
     else AI timeout/nonaktif
-        BE->>BE: buildLocalFallbackOcr(): draf terstruktur<br/>code OCR_LOW_CONFIDENCE, confidence 45-55
+        BE->>BE: draf fallback terstruktur<br/>code OCR_LOW_CONFIDENCE, confidence 45-55
         BE-->>FE: Draf (is_fallback: true) → pengguna wajib koreksi
     end
-    U->>FE: Verifikasi baris bertanda "Perlu Verifikasi" (<75%)
+    U->>FE: Verifikasi baris bertanda "Perlu dicek" (<75%)
     FE->>BE: POST /expenses (payload terkoreksi)
-    BE->>DB: withTransaction: INSERT expenses + material_prices,<br/>rekalkulasi harga_rata_rata_tertimbang (WMA), INSERT ocr_logs
-    BE-->>FE: 200 expense tersimpan (sumber: ocr)
+    BE->>DB: withTransaction: INSERT expenses + material_prices,<br/>rekalkulasi harga_rata_rata_tertimbang (WMA), INSERT ocr_logs, audit_logs
+    BE-->>FE: 201 expense tersimpan (sumber: ocr, status menunggu approve bila dari kasir)
 ```
 
-Alur pendukung lain: **AI Advisor mingguan** (`POST /insights/weekly` → backend mengagregasi metrik live dari 4 repo → FastAPI → Gemini → fallback deterministik → simpan `ai_insights`), **Forecast stok** (`POST /forecasts/run` → FastAPI Ridge regression vs Moving Average, simpan `forecasts`), dan **HPP dinamis** (`POST /hpp/calculate` → WMA dari `materials` → `hppCalculator.js`: biaya bahan × susut × jumlah celup + penyusutan alat + target margin `m_target` → harga saran → simpan resep + snapshot ke `products.hpp_unit_snapshot`).
+Alur pendukung lain:
+- **Ringkasan mingguan (UC-D04):** `POST /ai/insights/generate` (owner) → backend mengagregasi metrik live dari 4 repo → `POST /internal/v1/insights` → LLM (prompt versi `azrya-weekly-v4`) → **validasi semantik + 1× retry** → fallback deterministik bila gagal → simpan `ai_insights` hanya bila lolos validasi.
+- **Forecast stok (UC-D03):** `POST /forecasts/run` (owner) → `POST /internal/v1/forecast` → Ridge regression vs Moving Average → UPSERT `forecasts` pada unique scope `(target, periode, data_origin)` (migrasi 010) → respons dibaca ulang via `DISTINCT ON (target)` sehingga 1 target = 1 kartu; status dihitung server (`estimasi_penjualan` untuk omzet, `Habis`/`Perlu Restock`/`Aman` untuk bahan).
+- **HPP dinamis (UC-H01/H02):** `POST /hpp/calculate` → WMA dari `materials` → `hppCalculator.js`: biaya bahan × susut × jumlah celup + penyusutan alat + target margin `m_target` → harga saran → simpan resep + snapshot ke `products.hpp_unit_snapshot`.
+- **Kelola pengguna & sesi (UC-F01/F02):** `POST /users`, `PATCH /users/:id/status`, `POST /users/:id/reset-password`, `POST /auth/password`; setiap perubahan menaikkan `token_version` sehingga sesi lama ditolak 401.
 
 ## 6. Desain Data & API
 
-### 6.1 Entitas Database (15 tabel + 2 view)
+### 6.1 Entitas Database (18 tabel + 2 view)
 
-Sumber kebenaran lengkap (kolom, constraint, indeks, normalisasi): [`docs/DATABASE.md`](DATABASE.md). Skema dikelola migrasi `backend/database/migrations/001..006` (up/down) dan seed idempoten.
+Sumber kebenaran lengkap (kolom, constraint, indeks, normalisasi): [`docs/DATABASE.md`](DATABASE.md). Skema dikelola migrasi `backend/database/migrations/001..009` (up/down) dan seed idempoten.
 
 | Tabel | Fungsi | Relasi Kunci |
 |---|---|---|
@@ -234,6 +251,8 @@ Sumber kebenaran lengkap (kolom, constraint, indeks, normalisasi): [`docs/DATABA
 | `audit_logs` | Jejak aksi finansial/destruktif: `actor_id`, `action`, `entity_type`, `entity_id`, `before_json`, `after_json`, `ip`, `created_at` | FK `actor_id` users; hanya Pemilik dapat membaca; retensi 1–2 tahun |
 | `idempotency_keys` | Kunci idempotensi `POST /transactions` & `POST /expenses`: `user_id`, `key`, `request_hash`, `status`, `response_json`, `expires_at` | UNIQUE (`user_id`, `key`); pembersihan berkala |
 | `v_financial_summary_monthly`, `v_material_stock_alerts` | View ringkasan bulanan & alert stok | Di Supabase memakai `security_invoker = true` |
+| `sales_returns` / `sales_return_items` | Dokumen retur penjualan parsial (`kode_retur`, snapshot harga/HPP per baris) | FK `transaction_id` **RESTRICT**, `transaction_item_id` **RESTRICT**, `product_id` **RESTRICT** |
+| `transaction_payments` | Riwayat cicilan piutang (nominal, metode, catatan, pencatat) | FK `transaction_id` **CASCADE**, `created_by` **SET NULL** |
 
 Kebijakan data: label provenance `data_origin ENUM('ASLI','SINTETIS')` di tabel operasional, nama pelanggan anonim (`nama_pelanggan_anonim`), tanpa data pribadi sensitif (Zero Sensitive Data).
 
@@ -241,16 +260,19 @@ Kebijakan data: label provenance `data_origin ENUM('ASLI','SINTETIS')` di tabel 
 
 | Domain | Endpoint | Akses |
 |---|---|---|
-| Auth | `POST /auth/login`, `GET /auth/me` | Publik / Bearer |
-| Dashboard | `GET /dashboard/summary`, `POST /dashboard/upload-data` (XLSX) | owner |
+| Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/password` | Publik / sesi sendiri |
+| Dashboard | `GET /dashboard/summary`, `POST /dashboard/upload-data` (XLSX/CSV) | owner |
 | Produk | CRUD `/products`, `POST /products/upload-image` (≤3 MB) | baca: semua; tulis: owner |
-| Bahan | CRUD `/materials`, CRUD `/materials/prices`, `/material-prices` | baca: semua; tulis: owner |
+| Bahan | CRUD `/materials`, `GET /materials/:id/prices`, `POST /materials/:id/prices`, CRUD `/prices/:id` | baca: semua; tulis: owner |
 | HPP | `POST /hpp/calculate`, CRUD `/hpp/recipes` | calculate/recipes: owner; lihat: semua |
-| Transaksi | CRUD `/transactions`, `PATCH/PUT /transactions/:id/status` | semua login; delete: owner |
-| Pengeluaran | CRUD `/expenses`, `POST /expenses/scan` (OCR) | semua login; delete: owner |
-| AI | `GET /forecasts`, `POST /forecasts/run`, `GET/POST /ai/insights(/generate)`, `GET /ai/chat/history`, `POST /ai/chat` | generate/forecast: owner; chat: semua login |
-| Alias | `GET/POST /insights/weekly`, `POST /chat`, `POST /forecast/stock`, `GET /dictionary` | sesuai endpoint aslinya |
-| Health | `GET /health`, `GET /health/ai`, `GET /health/streamlit`, Swagger `/api/v1/docs` | publik |
+| Transaksi | CRUD `/transactions`, `PATCH/PUT /transactions/:id/status` | semua login; delete: owner; edit/status mengikuti ownership 24 jam |
+| Retur penjualan | `GET/POST /transactions/:id/returns` | create: owner; baca: semua login |
+| Cicilan piutang | `GET/POST /transactions/:id/payments` | create: owner & kasir (idempotent) |
+| Pengeluaran | CRUD `/expenses`, `POST /expenses/scan` (OCR), `POST/GET /expenses/:id/receipt` | semua login; approve/delete: owner |
+| AI | `GET /forecasts`, `POST /forecasts/run`, `GET/POST /ai/insights(/generate)`, `GET /ai/chat/history`, `POST /ai/chat` | **owner-only** (forecast, insight, chat, riwayat) |
+| Pengguna | CRUD `/users`, `PATCH /users/:id/status`, `POST /users/:id/reset-password` | owner |
+| Audit & kamus | `GET /audit-logs`, `GET /dictionary` | owner; kamus semua login |
+| Health | `GET /health`, `GET /health/ai`, `GET /health/streamlit`, Swagger `/api/v1/docs` | publik (streamlit owner) |
 
 Kontrak error seragam: kode mesin (`VALIDATION_ERROR`, `UNAUTHORIZED`, `RATE_LIMITED`, `FORBIDDEN`, `CONFLICT`, `AI_TIMEOUT`, `AI_QUOTA_EXCEEDED`, `OCR_LOW_CONFIDENCE`) dipetakan ke pesan + langkah pemulihan di `frontend/src/lib/api.js`.
 
@@ -261,8 +283,8 @@ Kontrak error seragam: kode mesin (`VALIDATION_ERROR`, `UNAUTHORIZED`, `RATE_LIM
 | Layanan | File | Variabel Kunci |
 |---|---|---|
 | Backend | `backend/.env` | `PORT`, `NODE_ENV`, `DATABASE_URL` (wajib, PostgreSQL 15+), `PG_SSL`, `PG_POOL_MAX`, `JWT_SECRET` (wajib ≥32 karakter di produksi), `JWT_EXPIRES_IN` (12h), `LOGIN_RATE_LIMIT_*`, `SEED_*` (kredensial awal), `COMPUTE_SERVICE_URL`, `AI_REQUEST_TIMEOUT_MS`, `STREAMLIT_URL`, `CORS_ORIGIN` |
-| Frontend | `frontend/.env` | `VITE_API_BASE_URL`, `VITE_STREAMLIT_URL` |
-| AI Service | `ai-service/.env` | `PORT`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_TIMEOUT_SECONDS`, `OCR_CONFIDENCE_THRESHOLD` (75), `ALLOWED_ORIGINS` |
+| Frontend | `frontend/.env` | `VITE_API_BASE_URL`, `VITE_STREAMLIT_URL`, `VITE_DEMO_MODE` (default `false`; `true` hanya untuk demo tanpa backend) |
+| AI Service | `ai-service/.env` | `PORT`, `INTERNAL_API_TOKEN`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` (default `deepseek-v4-flash-vision-exp` di `https://api.dattioai.com/v1`), `AI_TIMEOUT_SECONDS`, `OCR_CONFIDENCE_THRESHOLD` (75), `ALLOWED_ORIGINS`. Nama `GEMINI_*` masih dibaca sebagai kompatibilitas mundur. |
 | Data Science | `data-science/.env` | `DATABASE_URL` (baca-saja untuk analitik lokal) |
 
 Semua `.env` di-gitignore (hanya `.env.example` yang ter-commit). Deploy: frontend statis via Vercel (`vercel.json` rewrite SPA); rencana backend + AI service ke Render dan database ke Supabase. **[Perlu Konfirmasi]** Belum ada bukti deployment aktif ke Vercel/Render/Supabase di repo (laporan audit menyatakan masih berjalan lokal).
@@ -275,7 +297,7 @@ Semua `.env` di-gitignore (hanya `.env.example` yang ter-commit). Deploy: fronte
 - **Validasi input**: Joi di setiap route mutasi (`stripUnknown: true`, `abortEarly: false`), batas upload multer (produk 3 MB, OCR/XLSX 5 MB, mime allowlist), validasi ulang di service layer (tanggal WIB, DP < total, harga ≥ HPP kecuali konfirmasi eksplisit).
 - **Header & CORS**: helmet (dengan `crossOriginResourcePolicy: cross-origin` untuk gambar `/uploads`), CORS allowlist: origin localhost bebas + `CORS_ORIGIN` env, kredensial aktif.
 - **Database**: PostgreSQL 15+ satu-satunya DB; parameterized query `$n` di repository (placeholder `?` hanya sisa transisi di `config/db.js`, dihapus setelah konversi penuh); `withTransaction` untuk operasi multi-tabel (POS, expense+WMA, delete dengan pemulihan stok); skema via migrasi `backend/database/migrations` (up/down); RLS opsional bila memakai Supabase; sumber kebenaran: `docs/DATABASE.md`.
-- **AI service**: **internal-only** (`127.0.0.1`/Docker network, port 8000 tidak dibuka), wajib header `X-Internal-Token` (secret env) pada setiap request; timeout berantai (axios/fetch AbortController → FastAPI `AI_TIMEOUT_SECONDS` → Gemini REST timeout) dengan fallback deterministik; RAG menolak pertanyaan luar konteks (12 skenario guardrail).
+- **AI service**: **internal-only** (`127.0.0.1`/Docker network, port 8000 tidak dibuka), wajib header `X-Internal-Token` (secret env) pada setiap request; klien LLM tunggal `services/gemini_client.py` memanggil `{LLM_BASE_URL}/chat/completions` dengan kunci di header `Authorization` (bukan query string), `max_tokens` terbatas, dan **stripping blok ` thinking`** sebelum parsing JSON; timeout berantai (fetch/axios → FastAPI `AI_TIMEOUT_SECONDS` → provider timeout) dengan fallback deterministik; RAG menolak pertanyaan luar konteks (12 skenario guardrail).
 - **Storage & upload**: object storage S3-compatible (iDCloudhost). Bucket katalog **public-read hanya untuk thumbnail**; **bukti nota privat** dengan presigned GET ≤ 5 menit. Validasi magic bytes + mime + 3 MB (gambar) / 5 MB (nota), nama UUID, `sharp` men-strip EXIF sebelum simpan. Object lama dihapus setelah object baru terverifikasi; pekerja harian membersihkan orphan/temp file.
 - **Impor XLSX**: batas 10.000 baris, 30 kolom, dekompresi 50 MB, satu sheet; parse berbatas 30 detik & memori; baris diimpor per chunk 500; pelanggaran → 422 `VALIDATION_ERROR`.
 
@@ -283,19 +305,21 @@ Semua `.env` di-gitignore (hanya `.env.example` yang ter-commit). Deploy: fronte
 
 ### 8.1 Potensi Bottleneck / Technical Debt
 
-1. **Rate limiter in-memory** (`middleware/rateLimit.js`, `Map` global): tidak valid saat backend di-scale lebih dari 1 instance dan hilang saat restart. Memadai untuk single-instance lokal, lemah untuk produksi.
-2. **Agregasi AI memuat data ke memori** (`ai.service.js buildLiveContextMetrics`: hingga 500 transaksi + 300 expense per request advisor) dan dashboard juga mengagregasi di Node, bukan di SQL. Akan melambat saat data tumbuh.
+1. **Rate limiter** — **selesai (Revisi 2.5/T-F8A-01):** store Redis (`config/redis.js`), login 10/akun & 30/IP, plus limit per route (OCR, AI, chat, impor, upload) dengan `fail-closed` untuk kontrol keamanan.
+2. **Agregasi AI** — **selesai (T-F8A-02):** `buildLiveContextMetrics` memakai `getDashboardAggregates`/`getExpenseAggregates` (GROUP BY di SQL), bukan memuat ratusan baris mentah.
 3. **Adaptor SQL `toPgPlaceholders`** — **selesai (Revisi 2.5 / T-F8A-03):** dual-DB MySQL dihapus, seluruh repository memakai `$n`, penerjemah `?`→`$n` dicabut dari `config/db.js`.
-4. **Permukaan auth**: JWT di `localStorage` (rentan XSS; interceptor 401 sudah rapi), dan **AI service tidak punya autentikasi**: siapa pun yang bisa menjangkau `:8000` dapat memakai `/ocr`, `/forecast`, `/insights`. **[Perlu Konfirmasi]** apakah nanti dibatasi via network/private service saat deploy. API key Gemini dikirim sebagai query param URL (`?key=`), berisiko tercatat di log jaringan.
-5. **Duplikasi & drift potensial** — **sebagian ditutup (Revisi 2.5 / T-F8A-03):** OpenAPI publik dibangkitkan dari Joi (spec manual dihapus), `app/schemas.py` dipecah per domain, algoritma murni dipisah ke `app/engines/`, dan dependensi `google-generativeai` yang tidak terpakai sudah dihapus dari `requirements.txt`.
+4. **Permukaan auth** — **selesai (C-01/C-02):** sesi cookie `HttpOnly` + CSRF + `token_version`; AI service internal-only (`127.0.0.1:8000` + `X-Internal-Token`); kunci LLM dikirim di header `Authorization`, bukan query string.
+5. **Duplikasi & drift potensial** — **selesai (Revisi 2.5 / T-F8A-03):** OpenAPI publik dibangkitkan dari Joi, `app/schemas.py` dipecah per domain, algoritma murni di `app/engines/`, dependensi `google-generativeai` dihapus.
+6. **Sisa risiko yang masih terbuka:** kualitas output LLM bergantung provider eksternal (dimigasi validator semantik + retry + fallback deterministik), dan `data-science/` tools tetap dijalankan manual di luar runtime.
 
-### 8.2 Saran Perbaikan (5 rekomendasi konkret)
+### 8.2 Saran Perbaikan (status terkini)
 
-1. **Pindahkan agregasi dashboard/advisor ke SQL** (GROUP BY di repository, atau manfaatkan `v_financial_summary_monthly`): turunkan beban memori dan latency tanpa mengubah kontrak API.
-2. **Ganti rate limiter dengan store yang bisa dibagi** (mis. Redis) bila deploy multi-instance; tambahkan autentikasi internal sederhana (shared secret header) antara backend dan AI service.
-3. **Kirim API key Gemini via header** `x-goog-api-key` (didukung endpoint yang sama) alih-alih query param, dan singkirkan dependensi `google-generativeai` yang tak terpakai.
-4. **Satu sumber kontrak API**: hasilkan spec OpenAPI dari definisi route/validator, atau minimal uji sinkronisasi Joi ↔ Pydantic ↔ `swagger.js` di CI agar tiga sisi tidak saling meleset.
-5. **Perkuat sesi frontend**: pertimbangkan token di cookie `HttpOnly`/`Secure` + strategi CSRF, atau minimal `sessionStorage` + refresh token; tambahkan CI (GitHub Actions) yang menjalankan `test:backend`, `test:ai`, dan `test:ds` yang sudah tersedia di root `package.json`.
+1. **Agregasi dashboard/advisor di SQL** — **diterapkan (T-F8A-02)**: `getDashboardAggregates`/`getExpenseAggregates` memakai GROUP BY; `v_financial_summary_monthly` tersedia untuk laporan.
+2. **Rate limiter terbagi + autentikasi internal** — **diterapkan**: Redis (`noeviction` untuk kontrol keamanan) dan `X-Internal-Token` pada semua `/internal/v1/*`.
+3. **Kirim kunci LLM via header** — **diterapkan** (`Authorization: Bearer`), dependensi `google-generativeai` dihapus, klien tunggal `gemini_client.py`.
+4. **Satu sumber kontrak API** — **diterapkan**: OpenAPI dibangkitkan dari Joi (`backend/scripts/generate-openapi.js`) + tipe FE generated + CI kontrak 4 sisi.
+5. **Perkuat sesi frontend** — **diterapkan**: cookie `HttpOnly` + CSRF double-submit, idle timeout per peran, `token_version` untuk revoke; tidak ada token di `localStorage`.
+6. **Kualitas output AI** — tambahkan validasi semantik + retry + fallback deterministik di setiap endpoint LLM (ringkasan mingguan sudah; OCR/chat memakai guardrail yang sama).
 
 ### 8.3 Keputusan Hasil Security Review (Revisi 2.1, 12 Nov 2026)
 
@@ -370,9 +394,9 @@ Temuan Medium/Low lainnya (M-01…M-10, CACHE-01/02/04/05, ENV-02/03/04, L-01…
 | Rate limiter in-memory (poin 1) | Rate limit per route di **Redis**; `fail-closed` untuk kontrol keamanan (§7) |
 | Agregasi AI memuat data ke memori (poin 2) | Agregasi dashboard dipindah ke SQL di Node; FastAPI hanya menerima payload agregat/terbatas untuk forecast/RAG |
 | Adaptor `?`→`$n` rapuh (poin 3) | Query tetap di repository Node; uji integrasi dua dialek + batasi SQL dinamis |
-| AI tanpa auth + JWT `localStorage` + Gemini `?key=` (poin 4) | AI internal-only + `X-Internal-Token`; cookie+CSRF+`token_version`; kunci Gemini via header `x-goog-api-key` |
+| AI tanpa auth + JWT `localStorage` + kunci LLM di query string (poin 4) | AI internal-only + `X-Internal-Token`; cookie+CSRF+`token_version`; kunci LLM via header `Authorization` |
 | Duplikasi `inferMaterialCategory` (poin 5) | **Satu pemilik: Node**. FastAPI menerima `kategori_bahan` yang sudah dinormalisasi di payload |
-| Duplikasi fallback OCR (poin 5) | **Satu pemilik: Node** memutuskan fallback (Gemini → Tesseract → draf lokal); FastAPI hanya melaporkan `confidence`/`engine` |
+| Duplikasi fallback OCR (poin 5) | **Satu pemilik: Node** memutuskan fallback (LLM vision → Tesseract → draf lokal); FastAPI hanya melaporkan `confidence`/`engine` |
 | Schema drift Joi ↔ Pydantic ↔ Swagger (poin 5) | OpenAPI dari Joi menjadi sumber; kontrak internal `/internal/v1` memiliki skema Pydantic eksplisit; CI membandingkan keduanya (`API_CONTRACT_CLEAN_CODE.md` §7–§8) |
 | `google-generativeai` tak terpakai | Dihapus dari runtime image; hanya `httpx` yang dipakai (P1) |
 | Beban impor/OCR pada PM2 single-process | Batas impor (10.000 baris/50 MB/30 dtk) + `wrangle` di FastAPI; opsi worker Node (P1) |
@@ -388,40 +412,39 @@ Temuan Medium/Low lainnya (M-01…M-10, CACHE-01/02/04/05, ENV-02/03/04, L-01…
 | OCR/forecast/RAG/wrangling | Orkestrasi + validasi + fallback | **Stateless compute** |
 | Kontrak publik `/api/v1` | **Pemilik** | — |
 | Kontrak internal `/internal/v1` | Konsumen | **Penyedia** |
-| Kredensial | DB, S3, Redis, internal token, Gemini | Hanya `INTERNAL_API_TOKEN` bila diperlukan |
+| Kredensial | DB, S3, Redis, internal token, LLM | Hanya `INTERNAL_API_TOKEN` bila diperlukan |
 
 **Aturan:** FastAPI tidak pernah menulis ke DB operasional dan tidak menyimpan state sesi; seluruh otorisasi & keputusan bisnis ada di Node.
 
 ### 9.6 Ringkasan Kontrak Internal
 
-Detail lengkap: `API_CONTRACT_CLEAN_CODE.md` §8. Ringkas: header `X-Internal-Token` + `X-Request-ID`; endpoint `/internal/v1/ocr|forecast|insights|chat|wrangle`; Pydantic sebagai skema; timeout berantai (Node 15 dtk → FastAPI 8 dtk → Gemini 6 dtk); retry hanya untuk operasi idempoten (GET/analisis), bukan mutasi; error FastAPI dipetakan ke 15 `ApiCode`; fallback deterministik untuk OCR/advisor.
+Detail lengkap: `API_CONTRACT_CLEAN_CODE.md` §8. Ringkas: header `X-Internal-Token` + `X-Request-ID`; endpoint `/internal/v1/ocr|forecast|insights|chat|wrangle`; Pydantic sebagai skema; timeout berantai (Node 15 dtk → FastAPI 8 dtk → LLM 6 dtk); retry hanya untuk operasi idempoten (GET/analisis), bukan mutasi; error FastAPI dipetakan ke 15 `ApiCode`; fallback deterministik untuk OCR/advisor.
 
 ### 9.7 Struktur Direktori (To-Be Diterapkan — Revisi 2.5) & Pemetaan Migrasi
 
 > **Status:** **Diterapkan — Revisi 2.5** (T-F8A-03, eksekusi ARC-03). Seluruh aksi di tabel pemetaan bawah sudah dieksekusi; test lintas layanan hijau.
 
-**As-Is (ringkas):** `backend/src/{routes,controllers,services,repositories,validators,middleware,utils,config}`, `ai-service/app/{routers,services,schemas}`, `data-science/` berisi engine + test + generator + Streamlit.
+**As-Is (ringkas):** struktur lama `backend/src/{routes,controllers,services,repositories,validators,middleware,utils,config}`, `ai-service/app/{routers,services,schemas}`, `data-science/` berisi engine + test + generator + Streamlit.
 
-**To-Be (usulan):**
+**To-Be (sudah diterapkan per Revisi 2.5):**
 ```text
 backend/src/
-├── app.*                     # komposisi middleware + route
-├── config/                   # env (Joi fail-fast), db, swagger (generated), clients
-├── database/                 # config.js, migrate.js, migrations/, seeds/ (PostgreSQL)
+├── app.js                    # komposisi middleware + route
+├── config/                   # env (Joi fail-fast), db, redis, swagger (generated)
+├── database/                 # config.js, migrate.js, migrations/001..009, seeds/ (PostgreSQL)
 ├── routes/
 ├── controllers/
 ├── services/
 ├── repositories/
 ├── validators/               # sumber kontrak OpenAPI
-├── middleware/               # auth, csrf, ownership, rateLimit, errorHandler
-├── clients/computeClient.*   # HTTP internal ke FastAPI (token, request-id, timeout)
-├── dto/ | mappers/ | constants/ | errors/ | utils/
-└── tests/                    # unit + integration + contract
+├── middleware/               # auth, csrf, ownership, idempotency, rateLimit, errorHandler
+├── clients/computeClient.js  # HTTP internal ke FastAPI (token, request-id, timeout)
+└── utils/                    # response, hppCalculator, pagination, dateWib, number, actor
 
 ai-service/app/
 ├── api/v1/                   # router publik internal (/internal/v1/...)
 ├── core/                     # config, security (X-Internal-Token), logging, errors
-├── services/                 # orkestrasi OCR/forecast/insights/wrangle
+├── services/                 # orkestrasi OCR/forecast/insights+chat/wrangle
 ├── engines/                  # ocr, forecast (Ridge), rag, wrangling
 ├── schemas/                  # Pydantic (kontrak internal)
 └── tests/
@@ -460,7 +483,7 @@ data-science/                 # OFFLINE tools (di luar runtime image)
 
 **Rekomendasi:** **PM2 + uvicorn** untuk rilis ini (sederhana, aman UFW, cocok VPS kecil); Docker Compose menjadi opsi bila tim butuh reproduksibilitas/isolasi lebih kuat. `[PERLU KONFIRMASI]`.
 
-**Matriks `.env`:** `backend/.env` (`DATABASE_URL`, `PG_SSL`, `PG_POOL_MAX`, `JWT_SECRET`, `REDIS_URL`, `S3_*`, `COMPUTE_SERVICE_URL=http://127.0.0.1:8000`, `INTERNAL_API_TOKEN`, `CORS_ORIGIN`), `ai-service/.env` (`GEMINI_API_KEY`, timeout, `OCR_CONFIDENCE_THRESHOLD`, `INTERNAL_API_TOKEN`), `frontend/.env` (`VITE_API_BASE_URL`, `VITE_STREAMLIT_URL`). Semua divalidasi fail-fast; tidak ada secret di image/repo.
+**Matriks `.env`:** `backend/.env` (`DATABASE_URL`, `PG_SSL`, `PG_POOL_MAX`, `JWT_SECRET`, `REDIS_URL`, `S3_*`, `COMPUTE_SERVICE_URL=http://127.0.0.1:8000`, `INTERNAL_API_TOKEN`, `CORS_ORIGIN`), `ai-service/.env` (`LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`, `AI_TIMEOUT_SECONDS`, `OCR_CONFIDENCE_THRESHOLD`, `INTERNAL_API_TOKEN`, `ALLOWED_ORIGINS`), `frontend/.env` (`VITE_API_BASE_URL`, `VITE_STREAMLIT_URL`, `VITE_DEMO_MODE`). Semua divalidasi fail-fast; tidak ada secret di image/repo.
 
 **Health & chaos:** `/health` publik minimal (status agregat), `/internal/v1/health` detail untuk Node; uji chaos: matikan FastAPI → POS/HPP/input manual tetap jalan, OCR memakai draf fallback, forecast/chat menampilkan `AI_UNAVAILABLE`; matikan Redis → data cache dari DB, kontrol keamanan menolak sementara.
 

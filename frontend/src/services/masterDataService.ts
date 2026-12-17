@@ -177,7 +177,10 @@ export async function deleteProduct(id: string): Promise<{ deleted_id: string; n
 export async function uploadProductImage(file: File): Promise<UploadedImage> {
   const form = new FormData();
   form.append('image', file);
-  const response = await apiClient.post<ApiSuccess<UploadedImage>>(PATHS.uploadProductImage, form);
+  // apiClient default-nya JSON; tanpa header ini axios menyerialkan FormData jadi `{"image":{}}` (400).
+  const response = await apiClient.post<ApiSuccess<UploadedImage>>(PATHS.uploadProductImage, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
   return unwrap(response.data);
 }
 

@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const productRepo = require('../repositories/product.repo');
 const cache = require('./cache.service');
 const storage = require('./storage');
+const { writeAuditLog } = require('./audit.service');
+const { normalizeActor } = require('../utils/actor');
 const { AppError } = require('../utils/response');
 
 const STOK_FILTERS = Object.freeze(['habis', 'tersedia']);
@@ -59,18 +61,18 @@ function imageKeysFromKey(imageKey) {
 }
 
 // M-08/AC-09.4: object baru harus ada (HEAD) sebelum dipakai; storage down -> simpan tanpa foto baru.
-async function resolveImageForSave(imageUrl) {
+async function resolveImageForSave(imageUrl, fallbackUrl = null) {
   const incoming = String(imageUrl || '').trim();
-  if (!incoming) return { image_url: DEFAULT_IMAGE_URL, image_key: null };
+  if (!incoming) return { image_url: fallbackUrl, image_key: null };
   const keys = imageKeysFromUrl(incoming);
   if (!keys) return { image_url: incoming, image_key: null }; // aset statis bawaan
   try {
     const exists = await storage.verifyObjectExists(keys.imageKey);
     return exists
       ? { image_url: incoming, image_key: keys.imageKey }
-      : { image_url: DEFAULT_IMAGE_URL, image_key: null };
+      : { image_url: fallbackUrl, image_key: null };
   } catch (_) {
-    return { image_url: DEFAULT_IMAGE_URL, image_key: null };
+    return { image_url: fallbackUrl, image_key: null };
   }
 }
 
@@ -141,35 +143,56 @@ async function getProductById(id) {
   };
 }
 
-async function createProduct(payload) {
+function duplicateProductCodeError(kodeProduk) {
+  const message = `Kode produk '${kodeProduk}' sudah terdaftar. Gunakan kode produk lain.`;
+  return new AppError(message, 'CONFLICT', 409, null, [
+    { field: 'kode_produk', message },
+  ]);
+}
+
+async function createProduct(payload, actorCtx = null) {
   const duplicate = await productRepo.findProductByKode(payload.kode_produk);
   if (duplicate) {
-    throw new AppError(
-      `Kode produk "${payload.kode_produk}" sudah terdaftar. Gunakan kode produk lain.`,
-      'VALIDATION_ERROR',
-      400,
-    );
+    throw duplicateProductCodeError(payload.kode_produk);
   }
-  const image = await resolveImageForSave(payload.image_url);
+  const image = await resolveImageForSave(payload.image_url, null);
+  let created;
   try {
-    const created = await productRepo.createProduct({
+    created = await productRepo.createProduct({
       ...payload,
       id: crypto.randomUUID(),
       image_key: image.image_key,
       image_url: image.image_url,
     });
-    await invalidateProductListCache();
-    return created;
   } catch (err) {
     if (err && (err.code === '23505' || err.errno === 1062 || err.code === 'ER_DUP_ENTRY')) {
-      throw new AppError(
-        'Produk dengan kode/nama ini sudah terdaftar. Gunakan nilai lain.',
-        'CONFLICT',
-        409,
-      );
+      throw duplicateProductCodeError(payload.kode_produk);
     }
     throw err;
   }
+
+  await invalidateProductListCache();
+
+  const actor = normalizeActor(actorCtx);
+  await writeAuditLog({
+    actorId: actor.actorId,
+    action: 'product.create',
+    entityType: 'product',
+    entityId: created.id,
+    before: null,
+    after: {
+      kode_produk: created.kode_produk,
+      nama: created.nama,
+      kategori: created.kategori,
+      satuan: created.satuan,
+      harga_katalog: created.harga_katalog,
+      stok_tersedia: created.stok_tersedia,
+      image_key: created.image_key,
+    },
+    ip: actor.ip,
+  });
+
+  return created;
 }
 
 
@@ -203,7 +226,7 @@ async function updateProduct(id, fields) {
   } else if (normalized.image_url !== undefined) {
     const incoming = String(normalized.image_url ?? '').trim();
     const sameAsCurrent = incoming === String(found.image_url || '');
-    const image = await resolveImageForSave(incoming);
+    const image = await resolveImageForSave(incoming, DEFAULT_IMAGE_URL);
     normalized.image_url = image.image_url;
     if (image.image_key) {
       normalized.image_key = image.image_key;

@@ -5,6 +5,7 @@ const cache = require('./cache.service');
 const storage = require('./storage');
 const { writeAuditLog } = require('./audit.service');
 const { OWNERSHIP_WINDOW_MS } = require('../middleware/ownership');
+const { normalizeActor: normalizeSharedActor } = require('../utils/actor');
 const { AppError } = require('../utils/response');
 
 const EXPENSE_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,12 +26,7 @@ async function invalidateExpenseCaches() {
   }
 }
 
-// Menerima `{ actorId, role, ip }` (kontrak baru) atau userId string (pemanggil lama).
-function normalizeActor(ctx) {
-  if (!ctx) return { actorId: null, role: 'owner', ip: null };
-  if (typeof ctx === 'string') return { actorId: ctx, role: 'owner', ip: null };
-  return { actorId: ctx.actorId || null, role: ctx.role || 'owner', ip: ctx.ip || null };
-}
+const normalizeActor = (ctx) => normalizeSharedActor(ctx, { defaultRole: 'owner' });
 
 function fieldError(field, message) {
   return new AppError('Data masukan tidak valid.', 'VALIDATION_ERROR', 400, null, [

@@ -207,8 +207,12 @@ export function Sidebar({
               activeRoute === item.id ||
               (item.id === ROUTES.POS && activeRoute === ROUTES.POS_HISTORY);
             const isAllowed = item.roles.includes(role);
+            // Hanya peringatan kritis (merah) yang ditampilkan; stok menipis biasa tanpa badge.
             const showStockBadge =
-              role === 'owner' && item.id === ROUTES.DASHBOARD && stockAlertCount > 0;
+              role === 'owner' &&
+              item.id === ROUTES.DASHBOARD &&
+              hasCriticalStockAlert &&
+              stockAlertCount > 0;
             const badgeText = stockAlertCount > 99 ? '99+' : String(stockAlertCount);
 
             return (
@@ -244,12 +248,7 @@ export function Sidebar({
                   {collapsed && showStockBadge ? (
                     <span
                       aria-label={`${stockAlertCount} bahan stok menipis atau habis`}
-                      className={cn(
-                        'absolute -right-1.5 -top-1.5 flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-4 tabular-nums',
-                        hasCriticalStockAlert
-                          ? 'bg-danger-600 text-white'
-                          : 'bg-warning-400 text-forest-900'
-                      )}
+                      className="absolute -right-1.5 -top-1.5 flex min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-bold leading-4 tabular-nums text-white"
                     >
                       {badgeText}
                     </span>
@@ -263,12 +262,7 @@ export function Sidebar({
                       {showStockBadge ? (
                         <span
                           aria-label={`${stockAlertCount} bahan stok menipis atau habis`}
-                          className={cn(
-                            'inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums',
-                            hasCriticalStockAlert
-                              ? 'bg-danger-600 text-white'
-                              : 'bg-warning-400 text-forest-900'
-                          )}
+                          className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger-600 px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums text-white"
                         >
                           {badgeText}
                         </span>

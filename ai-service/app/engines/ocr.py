@@ -131,6 +131,8 @@ OCR_PROMPT = (
     '"kategori":"slug_kategori_snake_case (contoh: bahan_baku, alat_canting, operasional, tenaga_kerja, kemasan)",'
     '"items":[{"nama_bahan":"nama barang/jasa pada nota","qty":1,'
     '"satuan":"meter|kg|liter|pcs|box|set|lembar","harga_satuan":0,"confidence":85}]}'
+    "Dilarang mengisi nama_bahan atau field mana pun dengan '...', '-', 'N/A', atau teks placeholder; "
+    "bila satu baris tidak terbaca, lewati baris itu."
 )
 
 

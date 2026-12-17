@@ -9,14 +9,16 @@
 | **Nama produk** | Azrya Batik ERP (POS, HPP, OCR Nota, Dashboard & AI) |
 | **Mitra UMKM** | Azrya Batik, Probolinggo — PIC Ibu Anik Suprapti |
 | **Tim** | A26-CS087 — WastraTech Dynamics |
-| **Versi PRD** | v1.3 (final; Opsi B HPP disetujui) |
-| **Tanggal** | 12 November 2026 |
+| **Versi PRD** | v1.4 (final; Modul F F01–F06 terimplementasi) |
+| **Tanggal** | 16 Desember 2026 |
 | **Target deployment** | Cloud VPS IDCloudHost (Ubuntu), IDCloudHost Object Storage, Redis lokal |
-| **Dokumen acuan resmi** | `docs/USE_CASE_FINAL.md` v2.9; `docs/ARCHITECTURE.md` (revisi 2.4, §9); `docs/API_CONTRACT_CLEAN_CODE.md` v1.4; `docs/SECURITY_DESIGN_AUDIT.md` revisi 2.4; `docs/DATABASE.md` v1.0; `DESIGN.md` v1.0 |
+| **Dokumen acuan resmi** | `docs/USE_CASE_FINAL.md` v3.0; `docs/ARCHITECTURE.md` (revisi 2.5, §9); `docs/API_CONTRACT_CLEAN_CODE.md` v1.5; `docs/SECURITY_DESIGN_AUDIT.md` revisi 2.5; `docs/DATABASE.md` v1.1; `DESIGN.md` v1.0 |
 
-**Aturan dokumen:** PRD ini adalah spesifikasi produk resmi. Bila ada perbedaan dengan catatan kondisi kode lama, **target desain final (v2.6/v1.1) yang berlaku**; gap transisi dicatat pada §10. Detail langkah 48 use case tidak disalin, tetapi dirujuk per nomor bagian.
+**Aturan dokumen:** PRD ini adalah spesifikasi produk resmi. Bila ada perbedaan dengan catatan kondisi kode lama, **target desain final yang berlaku**; gap transisi dicatat pada §10. Detail langkah 48 use case tidak disalin, tetapi dirujuk per nomor bagian.
 
-**Changelog v1.3:** Sinkronisasi redaksi database ke acuan final **PostgreSQL 15+** (15 tabel + 2 view, port 5432, `DATABASE_URL`/`PG_SSL`/`PG_POOL_MAX`, `pg_dump` + `.pgpass`, single DB); risiko dual-DB diganti risiko performa query; tabel versi referensi di §1.1 mencantumkan `docs/DATABASE.md` v1.0 dan `DESIGN.md` v1.0.
+**Changelog v1.4:** Modul F (F01–F06) dipindahkan dari "Fase 2" ke **rilis aktif** (kelola pengguna, ganti sandi, retur parsial, cicilan piutang, notifikasi stok, audit trail); skala data menjadi **18 tabel + 2 view** (migrasi `001..009`); provider AI dinyatakan sebagai **LLM kompatibel-OpenAI** (default `deepseek-v4-flash-vision-exp`) dengan validator semantik + retry + fallback deterministik; navigasi menjadi **9 halaman** (termasuk Riwayat Transaksi, Kelola Pengguna, Panduan `/guide`); seluruh fitur AI dikunci **owner-only**.
+
+**Changelog v1.3:** Sinkronisasi redaksi database ke acuan final **PostgreSQL 15+**, port 5432, `DATABASE_URL`/`PG_SSL`/`PG_POOL_MAX`, `pg_dump` + `.pgpass`, single DB; risiko dual-DB diganti risiko performa query.
 
 ### 1.2 Latar Belakang Masalah Operasional
 
@@ -34,7 +36,7 @@
 |---|---|---|
 | **POS cepat & tercatat** | Checkout ≤ 5 detik untuk transaksi berulang, DP/piutang otomatis, struk instan | `USE_CASE_FINAL.md` UC-P01–P06 |
 | **HPP dinamis berbasis WMA** | HPP unit = (BB+TKL+BOP)/yield; harga saran = HPP/(1−m_target); snapshot per transaksi | UC-H01–H04 |
-| **OCR nota 3 tingkat fallback** | Gemini Vision → Tesseract → draf lokal; confidence < 75% ditandai | UC-E01–E02 |
+| **OCR nota 3 tingkat fallback** | LLM vision kompatibel-OpenAI → Tesseract → draf lokal; confidence < 75% ditandai | UC-E01–E02 |
 | **Dashboard & forecast** | KPI keuangan, tren, rekomendasi stok, Ridge regression vs baseline MA | UC-D01, UC-D03 |
 | **Business Advisor + RAG** | Ringkasan mingguan & tanya jawab dengan guardrail luar konteks | UC-D04–D06 |
 | **Aman & dapat diaudit** | Cookie HttpOnly+CSRF, ownership 24 jam, `audit_logs`, storage privat bukti nota | USE_CASE §1.2; SECURITY rev 2.1 |
@@ -107,14 +109,19 @@
 - **H. Kalkulator HPP:** UC-H01–H04.
 - **D. Dashboard & AI:** UC-D01–D07.
 - **S. Kesehatan Sistem:** UC-S01.
-- **F. Audit:** **UC-F06 (`audit_logs`) — prasyarat P0**, meski modul F lainnya Fase 2.
+- **F. Audit & Pengguna:** **UC-F06 (`audit_logs`)** prasyarat P0; **UC-F01–F05** sudah rilis (kelola pengguna, ganti sandi, retur, cicilan, notifikasi stok).
 
 **Prasyarat keamanan P0 (sudah ditutup di desain v2.6 / ARCHITECTURE §8.3):** cookie+CSRF+`token_version`, ownership 24 jam, `audit_logs`, AI internal-only (`X-Internal-Token`), rate limit Redis `fail-closed`, storage privat + presigned + EXIF, batas impor XLSX, validasi env fail-fast.
 
-### 4.2 Fase 2 — Pengembangan Lanjutan
+### 4.2 Fitur Lanjutan yang Sudah Rilis (Modul F, v1.4)
 
-- **UC-F01** Kelola Pengguna, **UC-F02** Ganti Kata Sandi, **UC-F03** Retur Parsial, **UC-F04** Cicilan Piutang, **UC-F05** Notifikasi Stok Menipis.
-- **Pengerasan keamanan P1/P2** (Open di `SECURITY_DESIGN_AUDIT.md` §1.3): MFA/lockout owner, rotasi secret 90 hari, pemisahan instance Redis, redaksi log, cache deception, prompt injection, orphan files, health minimal, CORS ketat, idle timeout, proteksi Swagger.
+- **UC-F01** Kelola Pengguna (tambah/ubah/aktifkan/nonaktifkan/reset sandi/hapus) — `owner`.
+- **UC-F02** Ganti Kata Sandi mandiri (wajib sandi lama; sesi lama dicabut).
+- **UC-F03** Retur Penjualan Parsial — `owner`, dokumen append-only + stok kembali.
+- **UC-F04** Catat Pelunasan Cicilan Piutang (`transaction_payments`, otomatis `lunas` saat sisa 0).
+- **UC-F05** Notifikasi Stok Menipis + CTA **Catat Pembelian**.
+- **UC-F06** Audit Trail aksi finansial/destruktif (`GET /audit-logs`, owner).
+- **Pengerasan keamanan P1/P2** sudah ditutup (lihat `SECURITY_DESIGN_AUDIT.md` §1.3): rate limit Redis `fail-closed`, idle timeout, `must_change_password`, Swagger terlindungi, CORS ketat, orphan cleanup, drill rotasi secret, uji prompt injection.
 
 ### 4.3 Out-of-Scope (Tidak Dibangun pada Rilis Ini)
 
@@ -123,7 +130,7 @@
 3. Multi-cabang / multi-tenant / multi-gudang.
 4. Akuntansi jurnal umum penuh (buku besar, neraca lajur).
 5. Aplikasi mobile native (produk berbasis web responsif).
-6. Model AI tambahan di luar Ridge/Tesseract/Gemini/RAG yang tercantum (mis. vector database eksternal).
+6. Model AI tambahan di luar LLM kompatibel-OpenAI (OCR vision/ringkasan/chat), Ridge forecast, Tesseract, dan RAG (mis. vector database eksternal).
 
 ---
 
@@ -158,7 +165,7 @@
 
 ### 5.3 Modul E — Pengeluaran & OCR Nota
 
-**Aturan kunci:** OCR 3 tingkat fallback (Gemini → Tesseract → draf lokal); confidence < 75% → baris kuning & `perlu_verifikasi`; verifikasi per baris dengan progres x/y; Approve Pemilik; simpan memicu stok + WMA + sinkron resep; koreksi nota rollback stok/WMA; bukti nota **privat** (presigned ≤ 5 mnt, strip EXIF, magic bytes); filter sumber/status/kategori/tanggal.
+**Aturan kunci:** OCR 3 tingkat fallback (LLM vision → Tesseract → draf lokal); confidence < 75% → baris kuning & `perlu_verifikasi`; verifikasi per baris dengan progres x/y; Approve Pemilik; simpan memicu stok + WMA + sinkron resep; koreksi nota rollback stok/WMA; bukti nota **privat** (presigned ≤ 5 mnt, strip EXIF, magic bytes); filter sumber/status/kategori/tanggal.
 
 | FR ID | Nama Fitur / Kebutuhan | MoSCoW | Aktor | Referensi |
 |---|---|---|---|---|
@@ -175,7 +182,7 @@
 
 ### 5.4 Modul M — Master Data, Media & Kamus
 
-**Aturan kunci:** master global (kasir baca saja), kode unik, hapus diblokir bila dipakai transaksi/resep (409), gambar produk ≤ 3 MB (magic bytes, UUID, strip EXIF), katalog publik hanya thumbnail; riwayat harga memicu WMA + stok + sinkron snapshot resep; kamus 15 tabel.
+**Aturan kunci:** master global (kasir baca saja), kode unik, hapus diblokir bila dipakai transaksi/resep (409), gambar produk ≤ 3 MB (magic bytes, UUID, strip EXIF), katalog publik hanya thumbnail; riwayat harga memicu WMA + stok + sinkron snapshot resep; kamus 18 tabel.
 
 | FR ID | Nama Fitur / Kebutuhan | MoSCoW | Aktor | Referensi |
 |---|---|---|---|---|
@@ -188,7 +195,7 @@
 | FR-M07 | Unggah gambar produk (≤3 MB, JPG/PNG/WEBP) | Must | Pemilik | UC-M07; `POST /products/upload-image` |
 | FR-M08 | Catat harga beli & hitung WMA otomatis | Must | Pemilik | UC-M08; `POST /materials/:id/prices` |
 | FR-M09 | Ubah/hapus riwayat harga + rekalkulasi WMA | Must | Pemilik | UC-M09; `PUT/DELETE /prices/:id` |
-| FR-M10 | Kamus data 15 tabel | Should | Pemilik, Kasir | UC-M10; `GET /dictionary` |
+| FR-M10 | Kamus data 18 tabel | Should | Pemilik, Kasir | UC-M10; `GET /dictionary` |
 | FR-M11 | Kelola foto produk via object storage (EXIF, thumbnail publik) | Must | Pemilik | UC-M11; `POST /products/upload-image` |
 
 ### 5.5 Modul H — Kalkulator HPP Dinamis
@@ -222,16 +229,17 @@
 |---|---|---|---|---|
 | FR-S01 | Health check DB/AI/Streamlit dengan status minimal publik | Must | Anonim, semua | UC-S01; `GET /health` |
 
-### 5.8 Modul F — Audit & Fase 2
+### 5.8 Modul F — Audit, Pengguna & Fitur Lanjutan (sudah rilis)
 
 | FR ID | Nama Fitur / Kebutuhan | MoSCoW | Aktor | Referensi |
 |---|---|---|---|---|
-| FR-F01 | Kelola pengguna (tambah/nonaktifkan/reset) — **Fase 2** | Should | Pemilik | UC-F01 |
-| FR-F02 | Ganti kata sandi (self-service) — **Fase 2** | Should | Pemilik, Kasir | UC-F02 |
-| FR-F03 | Retur penjualan parsial — **Fase 2** | Could | Pemilik | UC-F03 |
-| FR-F04 | Catat pelunasan cicilan piutang — **Fase 2** | Should | Pemilik, Kasir | UC-F04 |
-| FR-F05 | Notifikasi stok menipis — **Fase 2** | Could | Pemilik | UC-F05 |
-| FR-F06 | **Audit trail aksi finansial/destruktif (P0 Go-Live)** | Must (P0) | Pemilik (baca), sistem (tulis) | UC-F06; `audit_logs` |
+| FR-F01 | Kelola pengguna (tambah/ubah/aktifkan/nonaktifkan/reset/hapus) | Must | Pemilik | UC-F01; `GET/POST/PUT /users`, `PATCH /users/:id/status`, `POST /users/:id/reset-password` |
+| FR-F02 | Ganti kata sandi (self-service + paksa ganti saat login pertama) | Must | Pemilik, Kasir | UC-F02; `POST /auth/password` |
+| FR-F03 | Retur penjualan parsial (stok kembali, histori utuh) | Should | Pemilik | UC-F03; `GET/POST /transactions/:id/returns` |
+| FR-F04 | Catat pelunasan cicilan piutang | Must | Pemilik, Kasir | UC-F04; `GET/POST /transactions/:id/payments` |
+| FR-F05 | Notifikasi stok menipis + CTA catat pembelian | Should | Pemilik | UC-F05; `GET /materials/alerts` |
+| FR-F06 | **Audit trail aksi finansial/destruktif (P0 Go-Live)** | Must (P0) | Pemilik (baca), sistem (tulis) | UC-F06; `GET /audit-logs` |
+| FR-F07 | Panduan Pengguna terstruktur (cari topik, accordion, arti badge, FAQ) | Should | Anonim, semua | UC-A05; `/guide` |
 
 **Cakupan 48 UC:** A01–A05 (5), P01–P06 (6), E01–E08 (8), M01–M11 (11), H01–H04 (4), D01–D07 (7), S01 (1), F01–F06 (6). Tidak ada UC yang tidak terpetakan.
 
@@ -301,7 +309,7 @@
 
 ### 7.2 Performa & Keandalan
 
-1. **Graceful degradation:** AI mati → draf OCR/fallback advisor; Redis mati → data dari DB (kontrol keamanan tetap menolak sementara); Streamlit mati → modal in-app; Gemini timeout → fallback deterministik.
+1. **Graceful degradation:** AI mati → draf OCR/fallback advisor; Redis mati → data dari DB (kontrol keamanan tetap menolak sementara); Streamlit mati → modal in-app; LLM timeout → fallback deterministik.
 2. **Konsistensi transaksi:** `withTransaction` untuk POS, pengeluaran+WMA, hapus dengan restore stok; tidak ada partial write.
 3. **Sinkronisasi UI:** event `azrya:data-updated` + `storage` + `visibilitychange`; debounce ±250 ms.
 4. **Pagination:** default 50, maks 200 (`docs/API_CONTRACT_CLEAN_CODE.md` §2.5).
@@ -310,10 +318,11 @@
 
 ### 7.3 Arsitektur, Kontrak API & Maintainability
 
-1. **Stack:** React SPA (Vite, Tailwind), **Node.js Core Service (BFF, *single writer*, `/api/v1`)**, **FastAPI AI & Compute (*stateless*, `/internal/v1`)**, PostgreSQL 15+ (15 tabel + 2 view), Redis (cache & security terpisah), IDCloudHost Object Storage. Detail: `docs/ARCHITECTURE.md` §9.
+1. **Stack:** React SPA (Vite, Tailwind), **Node.js Core Service (BFF, *single writer*, `/api/v1`)**, **FastAPI AI & Compute (*stateless*, `/internal/v1`)**, PostgreSQL 15+ (**18 tabel + 2 view**), Redis (cache & security terpisah), IDCloudHost Object Storage. Detail: `docs/ARCHITECTURE.md` §9.
 2. **Kontrak:** OpenAPI dari Joi sebagai sumber kebenaran; tipe TS `snake_case`; envelope `{status, code, message, data, meta}`; error field-level; 15 kode error.
 3. **Clean code:** arah dependensi route → controller → service → repository; repository tanpa aturan bisnis; controller tanpa SQL; folder `dto/`, `mappers/`, `errors/`, `constants/`.
 4. **CI:** contract test snapshot, tipe FE generated, `npm test` backend + pytest AI + golden test HPP.
+5. **AI provider:** klien tunggal kompatibel-OpenAI (`LLM_BASE_URL`/`LLM_MODEL`/`LLM_API_KEY`, default `deepseek-v4-flash-vision-exp`); setiap output JSON wajib lewat parser tahan `` `<think>` ``/fence + validator semantik anti-placeholder; kegagalan → 1× retry → fallback deterministik (tidak pernah disimpan sebagai hasil AI sukses).
 
 ### 7.4 Deployment & Operasional (IDCloudHost)
 
@@ -329,7 +338,7 @@
 
 | # | Risiko | Dampak | Mitigasi |
 |---|---|---|---|
-| 1 | Kuota/latensi Gemini berubah | OCR/advisor gagal atau lambat | Fallback 3 tingkat; rate limit AI; `AI_QUOTA_EXCEEDED` → ringkasan tanpa AI |
+| 1 | Kuota/latensi LLM provider berubah | OCR/advisor gagal atau lambat | Fallback 3 tingkat; rate limit AI; `AI_QUOTA_EXCEEDED` → ringkasan tanpa AI |
 | 2 | Query tidak optimal pada volume tumbuh (tanpa cache/indeks) | Latensi dashboard & laporan naik | Single DB PostgreSQL; indeks sudah ada; cache Redis; `EXPLAIN` sebelum rilis |
 | 3 | Kontrak FE-BE-AI drift | Bug payload & tipe | OpenAPI dari Joi; tipe generated; contract test |
 | 4 | API/cache disalahgunakan | Biaya & data bocor | Rate limit Redis; cache key ber-scope; `no-store` API |
@@ -355,7 +364,7 @@
 | **SEC-Q3** | Hosting frontend: Vercel vs Nginx VPS | Menentukan CORS, cookie `SameSite`/domain, dan jalur deploy | Keamanan sesi & kesederhanaan operasi | `docs/SECURITY_DESIGN_AUDIT.md` §9 |
 | **SEC-Q4** | Estimasi volume pengguna & transaksi harian | Perlu angka untuk menetapkan rate limit, pagination, dan kapasitas VPS | Kinerja & biaya | `docs/SECURITY_DESIGN_AUDIT.md` §9 |
 | **SEC-Q5** | Verifikasi implementasi `.gitignore`, izin `.env`, PM2/Nginx | Audit implementasi terpisah (di luar audit desain) | Menutup risiko kebocoran kredensial | `docs/SECURITY_DESIGN_AUDIT.md` §9 |
-| **AI-01** | 3 endpoint AI (`/chat`, `/forecasts`, `/insights`) masih bisa diakses kasir | **Rekomendasi:** selaraskan ke owner-only (`requireRole('owner')`) | Konsistensi RBAC API vs UI | `docs/USE_CASE_FINAL.md` §2 catatan |
+| **AI-01** | 3 endpoint AI (`/chat`, `/forecasts`, `/insights`) masih bisa diakses kasir | **SELESAI (v1.4):** seluruh endpoint AI memakai `requireRole('owner')` | Konsistensi RBAC API vs UI | `docs/USE_CASE_FINAL.md` §2 catatan |
 | **KPI-01** | Target adopsi (pengguna aktif, transaksi/hari) | Belum ditetapkan | Dasar evaluasi keberhasilan produk | `PRD.md` §2 |
 | **KPI-02** | RPO/RTO backup | Belum ditetapkan | Kesiapan operasional insiden | `PRD.md` §7.4 |
 | **KPI-03** | Target penurunan waktu pencatatan nota & akurasi stok | Belum ditetapkan | Dasar evaluasi manfaat bisnis | `PRD.md` §2 |
@@ -373,13 +382,13 @@
 |---|---|---|
 | **Tahap 1 — Penyelarasan Kontrak & P0 Go-Live** | Migrasi As-Is → To-Be (§10.2), tutup 9 temuan P0, siapkan env/storage/Redis, contract test; **pemisahan peran Core vs Compute tanpa memindah folder** | Build & test lulus; go-live terkontrol di IDCloudHost |
 | **Tahap 2 — Hardening P1 & Stabilisasi** | Temuan Open P1 (M-01…M-08, CACHE-01/02/04/05, ENV-02/03/04, L-01…L-05); agregasi SQL; backup teruji; monitoring | Rilis produksi stabil; audit ulang |
-| **Tahap 3 — Fase 2 & Pengerasan P2** | UC-F01–F05; MFA owner, rotasi secret, idle timeout, Swagger terlindungi, health minimal | Rilis fitur lanjutan; hardening berkelanjutan |
+| **Tahap 3 — Fitur Lanjutan & Pengerasan P2** | **UC-F01–F06 sudah rilis** (pengguna, ganti sandi, retur, cicilan, notifikasi stok, audit trail); sisa roadmap: MFA owner opsional | Rilis fitur lanjutan; hardening berkelanjutan |
 
 ### 10.2 Ringkasan Gap As-Is → To-Be (Tahap 1)
 
 | # | As-Is (kondisi lama) | To-Be (spesifikasi PRD) |
 |---|---|---|
-| 1 | Token JWT di `localStorage`, logout hanya hapus lokal | Cookie `HttpOnly; Secure; SameSite=Strict` + CSRF + `token_version` |
+| 1 | Token JWT di `localStorage`, logout hanya hapus lokal | Cookie `HttpOnly; Secure; SameSite=Strict` + CSRF + `token_version` (**sudah diterapkan**) |
 | 2 | Tanpa ownership objek (kasir bebas edit) | Ownership `created_by` ≤ 24 jam + Approve Pemilik |
 | 3 | Tanpa audit trail | `audit_logs` untuk aksi finansial/destruktif (UC-F06 P0) |
 | 4 | AI service `:8000` tanpa autentikasi | Internal-only + `X-Internal-Token`; port tidak dibuka |
@@ -387,7 +396,7 @@
 | 6 | Foto di disk lokal `uploads/` | IDCloudHost Object Storage; thumbnail publik, bukti privat |
 | 7 | Alias endpoint ganda | Endpoint kanonik `/api/v1`; alias deprecated + `Sunset` |
 | 8 | Error validasi `string[]`, tanpa pagination | `errors[{field,message}]`, `page/limit` + `meta.pagination` |
-| 9 | 13 tabel (tanpa audit) | 15 tabel + 2 view (termasuk `audit_logs` & `idempotency_keys`) |
+| 9 | 13 tabel (tanpa audit) | **18 tabel + 2 view** (termasuk `audit_logs`, `idempotency_keys`, `sales_returns`, `sales_return_items`, `transaction_payments`) |
 | 10 | Swagger manual sebagai kontrak | OpenAPI dari Joi + tipe FE generated + contract test |
 | 11 | Satu backend + AI tanpa kontrak internal | 2 service: Node Core (BFF/single writer) + FastAPI Compute (internal `/internal/v1`, stateless) |
 

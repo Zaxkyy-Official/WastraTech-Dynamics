@@ -701,7 +701,10 @@
                 "format": "date-time"
               },
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  ""
+                ]
               }
             ],
             "nullable": true
@@ -742,8 +745,7 @@
           },
           "harga_katalog": {
             "type": "number",
-            "format": "float",
-            "minimum": 0
+            "format": "float"
           },
           "satuan": {
             "type": "string",
@@ -767,8 +769,7 @@
           "image_url": {
             "type": "string",
             "maxLength": 2000,
-            "nullable": true,
-            "default": "/products/sekar-jagad.svg"
+            "nullable": true
           }
         },
         "required": [
@@ -860,7 +861,10 @@
                 "format": "date-time"
               },
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  ""
+                ]
               }
             ],
             "nullable": true
@@ -1684,8 +1688,7 @@
           },
           "harga_katalog": {
             "type": "number",
-            "format": "float",
-            "minimum": 0
+            "format": "float"
           },
           "satuan": {
             "type": "string",
@@ -1748,7 +1751,10 @@
                 "format": "date-time"
               },
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  ""
+                ]
               }
             ],
             "nullable": true
@@ -1834,7 +1840,10 @@
                 "format": "date-time"
               },
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  ""
+                ]
               }
             ],
             "nullable": true

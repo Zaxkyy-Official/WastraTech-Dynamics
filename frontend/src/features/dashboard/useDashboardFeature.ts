@@ -9,6 +9,7 @@ import {
 import { SAMPLE_RAG_QUESTIONS } from '../../constants';
 import { useToast } from '../../hooks/useToast';
 import { describeError } from '../../lib/errors';
+import { dedupeForecasts } from '../../lib/forecastFormat';
 import { isApiError, isRequestCanceled } from '../../services/apiClient';
 import {
   askRagAssistant,
@@ -68,6 +69,7 @@ export function useDashboardFeature() {
   const [forecasts, setForecasts] = useState<DashboardForecast[]>([]);
   const [forecastTimedOut, setForecastTimedOut] = useState(false);
   const [isRunningForecast, setIsRunningForecast] = useState(false);
+  const [forecastCalculatedAt, setForecastCalculatedAt] = useState<string | null>(null);
 
   const [insight, setInsight] = useState<WeeklyInsight>(
     dummyDashboardData.weekly_insight_ai
@@ -126,7 +128,11 @@ export function useDashboardFeature() {
         }
 
         if (forecastOutcome.status === 'fulfilled') {
-          setForecasts(forecastOutcome.value?.data || []);
+          const loaded = dedupeForecasts(forecastOutcome.value?.data || []);
+          setForecasts(loaded);
+          if (loaded.length > 0) {
+            setForecastCalculatedAt(new Date().toISOString());
+          }
         } else if (!isRequestCanceled(forecastOutcome.reason)) {
           const apiErr = forecastOutcome.reason as ApiError;
           if (isApiError(forecastOutcome.reason)) {
@@ -316,8 +322,10 @@ export function useDashboardFeature() {
         periode: getPeriodApiLabel(resolvedPeriod),
         dataOrigin: filters.dataOrigin,
       });
-      setForecasts(res.data || []);
-      showToast('Prediksi kebutuhan stok berhasil diperbarui.', 'success');
+      // Ganti total (bukan digabung) + dedup defensif: kartu tidak boleh menumpuk.
+      setForecasts(dedupeForecasts(res.data || []));
+      setForecastCalculatedAt(new Date().toISOString());
+      showToast('Prediksi berhasil diperbarui.', 'success');
     } catch (err) {
       const apiErr = err as ApiError;
       if (isApiError(err)) {
@@ -343,6 +351,7 @@ export function useDashboardFeature() {
     forecasts,
     forecastTimedOut,
     isRunningForecast,
+    forecastCalculatedAt,
     maxTrendValue,
     insight,
     isInsightFallback,

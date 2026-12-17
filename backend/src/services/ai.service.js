@@ -19,6 +19,27 @@ function formatRp(num) {
   return `Rp ${Math.round(Number(num || 0)).toLocaleString('id-ID')}`;
 }
 
+const PLACEHOLDER_ONLY = /^[\s.\-•…–—_*]+$/;
+const PLACEHOLDER_WORD = /^(\.{3}|n\/?a|string|isi di sini|null|none|tbd)$/i;
+
+function isMeaningfulText(value, minChars) {
+  const text = String(value ?? '').trim();
+  const stripped = text.replace(/^[\s.\-*]+|[\s.\-*]+$/g, '');
+  if (!stripped || PLACEHOLDER_ONLY.test(text) || PLACEHOLDER_WORD.test(stripped)) return false;
+  return (text.match(/[0-9A-Za-z]/g) || []).length >= minChars;
+}
+
+// Gerbang terakhir: isi_json berplaceholder tidak boleh tersimpan sebagai ringkasan AI Live.
+function isValidWeeklyInsight(isiJson) {
+  if (!isiJson || typeof isiJson !== 'object') return false;
+  if (!isMeaningfulText(isiJson.ringkasan, 15)) return false;
+  for (const key of ['sorotan', 'risiko', 'rekomendasi']) {
+    const list = Array.isArray(isiJson[key]) ? isiJson[key] : [isiJson[key]];
+    if (list.length === 0 || list.some((item) => !isMeaningfulText(item, 10))) return false;
+  }
+  return true;
+}
+
 async function buildLiveContextMetrics(dataOrigin = 'ASLI') {
   const origin = dataOrigin === 'SEMUA' ? undefined : dataOrigin;
   const [trxAgg, expAgg, materials, products] = await Promise.all([
@@ -74,35 +95,47 @@ async function buildLiveContextMetrics(dataOrigin = 'ASLI') {
   };
 }
 
+const SALES_TARGET_KODE = 'penjualan_mingguan';
+
+/** Target omzet tidak memakai status stok; hanya target bahan yang punya status restock. */
+function resolveForecastStatus({ targetType, stokLive, safetyStock, saranBeli }) {
+  if (targetType === 'sales') return 'estimasi_penjualan';
+  if (stokLive <= 0) return 'Habis';
+  if (saranBeli > 0 || stokLive <= safetyStock) return 'Perlu Restock';
+  return 'Aman';
+}
+
 function attachLiveMaterialStock(forecasts, materials) {
   const mori = materials.find((m) => m.kategori_bahan === 'kain_mori');
   const malam = materials.find((m) => m.kategori_bahan === 'lilin_malam');
 
   return forecasts.map((f) => {
-    let liveStock = Number(f.stok_saat_ini ?? 0);
-    let recOrder = Number(f.rekomendasi_order || 0);
-    if (f.target === 'kain_mori_meter' && mori) {
-      liveStock = Number(mori.stok_saat_ini || 0);
-      recOrder = Math.max(
-        0,
-        Math.round((Number(f.nilai_prediksi || 0) + Number(f.stok_pengaman || 0) - liveStock) * 10) / 10,
-      );
-    } else if (f.target === 'lilin_malam_kg' && malam) {
-      liveStock = Number(malam.stok_saat_ini || 0);
-      recOrder = Math.max(
-        0,
-        Math.round((Number(f.nilai_prediksi || 0) + Number(f.stok_pengaman || 0) - liveStock) * 10) / 10,
-      );
-    }
+    const isSales = f.target === SALES_TARGET_KODE;
+    const liveMaterial = f.target === 'kain_mori_meter' ? mori : f.target === 'lilin_malam_kg' ? malam : null;
+    const satuanBahan = (liveMaterial && liveMaterial.satuan) || f.satuan || '';
+    const liveStock = Number((liveMaterial ? liveMaterial.stok_saat_ini : f.stok_saat_ini) ?? 0) || 0;
+    const safetyStock = Number(f.stok_pengaman || 0);
+    const saranBeli = isSales
+      ? 0
+      : Math.max(0, Math.round((Number(f.nilai_prediksi || 0) + safetyStock - liveStock) * 100) / 100);
+    const group = {
+      targetType: isSales ? 'sales' : 'material',
+      stokLive: isSales ? 0 : liveStock,
+      safetyStock: isSales ? 0 : safetyStock,
+      saranBeli,
+    };
     return {
       ...f,
-      stok_saat_ini: liveStock,
-      rekomendasi_order: recOrder,
+      target_type: group.targetType,
+      unit: isSales ? 'Rp' : String(satuanBahan),
+      stok_saat_ini: group.stokLive,
+      rekomendasi_order: saranBeli,
       lead_time_hari: f.lead_time_hari || 3,
       baseline_mae:
         f.baseline_mae !== undefined && f.baseline_mae !== null
           ? Number(f.baseline_mae)
           : Number((Number(f.mae || 0) * 1.32 + 0.4).toFixed(2)),
+      status: resolveForecastStatus(group),
     };
   });
 }
@@ -253,7 +286,9 @@ async function runForecast({ periode, data_origin, lead_time_hari }) {
     data_origin: f.data_origin || data_origin,
   }));
 
-  const saved = await aiRepo.saveForecasts(rowsToInsert);
+  await aiRepo.saveForecasts(rowsToInsert);
+  // Dibaca ulang dari DB agar respons = kondisi nyata setelah UPSERT (bukan array mentah hasil model).
+  const saved = await aiRepo.listForecasts({ data_origin, periode });
   return attachLiveMaterialStock(saved, materials);
 }
 
@@ -294,8 +329,8 @@ async function generateWeeklyInsight({ periode, data_origin }) {
   try {
     const data = await computeClient.generateInsight({ periode, metrics });
     const isiJson = data?.isi_json;
-    if (!isiJson || typeof isiJson !== 'object') {
-      throw new Error('AI_EMPTY_INSIGHT');
+    if (!isValidWeeklyInsight(isiJson)) {
+      throw new Error('AI_INVALID_INSIGHT');
     }
     const isFallback = Boolean(data?.is_fallback) || data?.status === 'fallback';
     result = {

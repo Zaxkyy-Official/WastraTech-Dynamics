@@ -51,7 +51,7 @@ export function PosPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-8">
       <PageHeader
-        title="Kasir (Point of Sale)"
+        title="Kasir"
         description="Pilih produk katalog, atur kuantitas & skema pembayaran, lalu simpan transaksi."
         className="mb-2"
         action={

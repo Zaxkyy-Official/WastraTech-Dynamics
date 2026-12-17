@@ -1,6 +1,6 @@
 # TASK_BREAKDOWN.md — Rencana Implementasi Azrya Batik ERP
 
-**Versi:** 1.0 | **Tanggal:** 12 November 2026
+**Versi:** 1.1 | **Tanggal:** 12 November 2026 (tinjauan status 16 Desember 2026)
 **Tujuan:** membuat codebase 100% selaras dengan seluruh dokumen resmi, dikerjakan satu task per sesi/PR.
 **Sifat:** dokumen perencanaan. Tidak ada kode/konfigurasi/migrasi yang diubah saat penyusunan.
 
@@ -12,15 +12,15 @@
 
 | Dokumen | Versi | Peran |
 |---|---|---|
-| `PRD.md` | v1.2 | Visi, MoSCoW, Fase 1/2, keputusan terbuka |
-| `docs/USE_CASE_FINAL.md` | v2.8 | 48 UC, RBAC, ownership, 11 UI states, UX, AC-01..AC-09 |
-| `docs/ARCHITECTURE.md` | Revisi 2.4 | 2 service, Opsi B HPP, PostgreSQL-only, To-Be §9.7, deploy |
-| `docs/API_CONTRACT_CLEAN_CODE.md` | v1.3 | Endpoint kanonik, internal contract, envelope, ApiCode, CI 4 sisi |
-| `docs/SECURITY_DESIGN_AUDIT.md` | Revisi 2.2 + Amandemen 2.3 | 9 P0 Resolved, 22 Open P1/P2, M-09/M-10, env |
-| `docs/DATABASE.md` | v1.0 | PostgreSQL 15+, 15 tabel + 2 view, migrasi 001..006, backup |
+| `PRD.md` | v1.4 | Visi, MoSCoW, Modul F sudah rilis, keputusan terbuka |
+| `docs/USE_CASE_FINAL.md` | v3.0 | 48 UC (F01–F06 terimplementasi), RBAC, ownership, 11 UI states, UX, AC-01..AC-09 |
+| `docs/ARCHITECTURE.md` | Revisi 2.5 | 2 service, Opsi B HPP, PostgreSQL-only, 18 tabel, To-Be §9.7, deploy |
+| `docs/API_CONTRACT_CLEAN_CODE.md` | v1.5 | Endpoint kanonik (+retur/payments/users/audit), internal contract, envelope, ApiCode, CI 4 sisi |
+| `docs/SECURITY_DESIGN_AUDIT.md` | Revisi 2.6 | 31 temuan Resolved (P0/P1/P2), kebijakan `.env`, cache, storage |
+| `docs/DATABASE.md` | v1.1 | PostgreSQL 15+, 18 tabel + 2 view, migrasi 001..009, backup |
 | `DESIGN.md` | v1.0 | Token warna, komponen, layout, gap desain |
 
-**Aturan resolusi versi:** bila `PRD.md`/`USE_CASE_FINAL.md`/`SECURITY_DESIGN_AUDIT.md` masih menyebut MySQL/XAMPP, 14 tabel, atau `mysqldump`, acuan final adalah **ARCHITECTURE Revisi 2.4 + DATABASE v1.0** (PostgreSQL 15+ single DB, 15 tabel + 2 view, migrasi `backend/database/`, backup `pg_dump`). Redaksi lama diselaraskan lewat task **T-F7-04**.
+**Aturan resolusi versi:** bila ada dokumen yang masih menyebut MySQL/XAMPP, 13/14 tabel, atau `mysqldump`, acuan final adalah **ARCHITECTURE Revisi 2.5 + DATABASE v1.1** (PostgreSQL 15+ single DB, 18 tabel + 2 view, migrasi `backend/database/001..009`, backup `pg_dump`). Redaksi lama diselaraskan lewat task **T-F7-04** dan tinjauan dokumen 16 Des 2026.
 
 ### 1.2 Aturan Eksekusi untuk Coding Agent
 
@@ -36,34 +36,34 @@
 
 ## 2. Ringkasan Hasil Audit Codebase (Gap Matrix As-Is vs Target)
 
-Audit read-only per 12 Nov 2026. Bukti = path aktual di repo.
+> **Status 16 Des 2026:** seluruh gap di bawah sudah dikerjakan dan ditutup (lihat tracker §3.2 yang semuanya `[x]` serta hasil test: backend 111 lulus, AI 15 lulus, `npm run build` frontend sukses). Tabel dipertahankan sebagai jejak audit awal.
 
-| Modul / Area | Status Kode Saat Ini | Bukti File Aktual | Gap Utama vs Dokumen | Fase |
+| Modul / Area | Status Kode Saat Ini (audit awal 12 Nov 2026) | Bukti File Aktual | Gap Utama vs Dokumen (sudah ditutup) | Fase |
 |---|---|---|---|---|
-| Migrasi PostgreSQL | **Parsial (ada, belum diverifikasi runtime)** | `backend/database/migrations/001..006.sql`, `migrate.js`, `seeds/seed.js` | 15 tabel + 2 view sudah didefinisikan; belum dijalankan ke DB nyata; `schema_migrations` belum terbukti | F0 |
-| Repository SQL | **Parsial** | `backend/src/repositories/*.js` (8 file) | **151 kemunculan `?`**; `config/db.js` masih menerjemahkan ke `$n` | F0 |
-| Dual-DB / MySQL | **Refactor sebagian** | `backend/src/config/db.js` (pg-only), `package.json` (mysql2 dihapus, lock belum) | `package-lock.json` masih memuat `mysql2`; README/`database/` root masih historis | F0 |
-| Auth & Sesi | **Belum sesuai** | `backend/src/services/auth.service.js`, `controllers/auth.controller.js`, `middleware/auth.js`; FE `services/apiClient.ts` brs 55-91 | JWT Bearer + `localStorage`; tanpa cookie HttpOnly/CSRF/`token_version`; rate limit in-memory | F1 |
-| RBAC & Ownership | **Parsial** | `routes/*.js`, `middleware/auth.js`; FE `routes/routeConfig.ts`, `ProtectedRoute.tsx` | `requireRole` ada; **object-level ownership 24 jam & Approve belum ada**; 3 endpoint AI masih terbuka untuk kasir | F1/F4/F6 |
-| Audit trail | **Belum ada** | — (tabel `audit_logs` ada di migrasi 004) | Tidak ada writer/endpoint/UI | F4/F6 |
-| Idempotensi | **Belum ada** | — (tabel `idempotency_keys` ada di migrasi 004) | Header `Idempotency-Key` belum diproses | F4/F5 |
-| Envelope & Error | **Parsial** | `backend/src/utils/response.js`, `middleware/errorHandler.js`; FE `services/apiClient.ts` | Envelope `{status,message,code,data}` tanpa `meta.request_id`; error validasi `string[]`, bukan `errors[{field,message}]` | F0 |
-| Rate limit & Redis | **Belum ada** | `backend/src/middleware/rateLimit.js` (in-memory) | Tanpa Redis, tanpa pembagian cache vs security, tanpa per-route | F0 |
-| Object Storage | **Belum ada** | `product.controller.js` (disk lokal) | Tanpa S3/`image_key`/`sharp`/EXIF/magic bytes; bukti nota belum privat | F0/F2/F5 |
-| API kanonik & alias | **Belum sesuai** | `backend/src/app.js`, `routes/*`, `config/swagger.js` | Alias lama masih aktif tanpa `Deprecation`; Swagger manual | F0/F2/F6 |
-| Kontrak internal | **Belum ada** | `ai-service/app/main.py`, `routers/*` | Tidak ada `/internal/v1`, `X-Internal-Token`, `X-Request-ID`; backend memanggil rute lama | F0/F5/F6 |
-| FastAPI AI | **Parsial** | `ai-service/app/services/{ocr,forecast,insights}_service.py`, `gemini_client.py` | OCR/forecast/RAG ada; tanpa auth internal; `wrangling.py` belum terintegrasi; key Gemini via settings (bukan header) | F5/F6 |
-| `data-science/` | **Parsial** | `hpp_engine.py`, `golden_test_hpp.py`, `wrangling.py`, `streamlit_app.py`, `generate_synthetic_data.py` | HPP Opsi B belum diuji paritas end-to-end; wrangling belum jadi endpoint | F3/F6 |
-| POS | **Belum sesuai** | `backend/src/services/transaction.service.js`, `repos/transaction.repo.js`; FE `PosPage.tsx`, `features/pos/*` | Tanpa blokir stok, ownership, idempotensi, audit, pagination; UI tanpa Undo/unsaved/empty CTA | F4 |
-| Pengeluaran & OCR | **Belum sesuai** | `expense.service.js`, `expense.repo.js`; FE `ExpensesOcrPage.tsx`, `features/expenses/*` | Tanpa bukti privat (E08), progress verifikasi, approve, audit, rate limit; fallback masih di dua tempat | F5 |
-| Master & Kamus | **Belum ada UI** | FE hanya 5 route (`routes/routeConfig.ts`); backend CRUD ada | Halaman `/inventory` + upload foto + gating kasir + kamus 15 tabel belum ada | F2 |
-| HPP | **Parsial** | `backend/src/utils/hppCalculator.js`, `hpp.service.js`; FE `HppCalculatorPage.tsx`, `HppSummaryCard.tsx` | Formula ada; UI 3 card statis (belum accordion/sticky); snapshot/cache invalidation/paritas CI belum lengkap | F3 |
-| Dashboard/AI | **Parsial** | `DashboardAiPage.tsx`, `features/dashboard/*`; backend `ai.service.js` | Filter tanpa chip/reset/persist; tanpa audit tab; endpoint AI belum owner-only; impor tanpa batas/pratinjau | F6 |
-| Frontend Foundation | **Belum sesuai** | `services/apiClient.ts`, `hooks/useAuth.tsx`, `constants/index.ts` | Token `localStorage`, baseURL default `:3000`, adapter simulasi, demo password/role switch, tanpa `lib/errors.ts`/ErrorBoundary | F0/F1 |
-| UX 11 states & komponen | **Parsial** | `components/ui/*` (Button/Card/Input/Modal/Badge/Toast/Skeleton), `ProtectedRoute.tsx` | Skeleton/403 ada; ErrorState/ErrorBoundary/409/offline/undo/unsaved/pagination belum | F0/F4/F5 |
-| Halaman & Docs | **Penyelarasan** | `routeConfig.ts` 5 route; `AppShell` modal Guide | Docs 7 halaman + `/guide`; DESIGN mencatat gap | F1/F2 |
-| Test & CI | **Parsial** | `backend/tests/integration.test.js` (legacy), `ai-service/tests/test_ai_service.py`, `data-science/golden_test_hpp.py` | Test lama belum mengunci kontrak baru, ownership, audit, idempotensi; tanpa CI 4 sisi | F7 |
-| Redaksi docs lama | **Belum selaras** | PRD/USE_CASE/SECURITY masih menyebut MySQL/mysqldump/14 tabel | Gunakan ARCH 2.4 + DATABASE 1.0 | F7 |
+| Migrasi PostgreSQL | **Parsial saat audit; kini lengkap** | `backend/database/migrations/001..009.sql`, `migrate.js`, `seeds/seed.js` | 18 tabel + 2 view terdefinisi; `schema_migrations` teruji | F0 |
+| Repository SQL | **Parsial saat audit; kini `$n`** | `backend/src/repositories/*.js` | Penerjemah `?`→`$n` dihapus | F0 |
+| Dual-DB / MySQL | **Selesai** | `backend/src/config/db.js` (pg-only), `package.json` | `mysql2` dihapus dari dependency | F0 |
+| Auth & Sesi | **Selesai** | `auth.service.js`, `middleware/auth.js`, `middleware/csrf.js`, `frontend/src/services/apiClient.ts` | Cookie HttpOnly + CSRF + `token_version`; tanpa token di `localStorage` | F1 |
+| RBAC & Ownership | **Selesai** | `routes/*.js`, `middleware/ownership.js`, `routes/routeConfig.ts` | Ownership 24 jam; AI owner-only | F1/F4/F6 |
+| Audit trail | **Selesai** | `services/audit.service.js`, `GET /audit-logs`, `AuditTrailPanel.tsx` | Writer + endpoint + tab UI | F4/F6 |
+| Idempotensi | **Selesai** | `middleware/idempotency.js`, tabel `idempotency_keys` | Header `Idempotency-Key` diproses | F4/F5 |
+| Envelope & Error | **Selesai** | `utils/response.js`, `middleware/errorHandler.js`, `frontend/src/lib/errors.ts` | `meta.request_id` + `errors[{field,message}]` | F0 |
+| Rate limit & Redis | **Selesai** | `config/redis.js`, `middleware/rateLimit.js` | Redis + cache/security terpisah + per-route | F0 |
+| Object Storage | **Selesai** | `services/storage.js`, `product.controller.js` | S3 + `image_key` + sharp/EXIF/magic bytes + bukti privat | F0/F2/F5 |
+| API kanonik & alias | **Selesai** | `app.js`, `routes/*`, `scripts/generate-openapi.js` | Alias lama dicabut; OpenAPI dari Joi | F0/F2/F6 |
+| Kontrak internal | **Selesai** | `ai-service/app/api/v1/*`, `core/security.py`, `clients/computeClient.js` | `/internal/v1`, `X-Internal-Token`, `X-Request-ID` | F0/F5/F6 |
+| FastAPI AI | **Selesai** | `services/{ocr,insights,forecast}_service.py`, `gemini_client.py`, `engines/*` | Auth internal, klien LLM tunggal kompatibel-OpenAI, validator semantik anti-placeholder | F5/F6 |
+| `data-science/` | **Selesai** | `hpp_engine.py`, `golden_test_hpp.py`, `wrangling.py` (runtime copy di `ai-service/app/engines/`) | Paritas golden 11/11; wrangling jadi endpoint | F3/F6 |
+| POS | **Selesai** | `services/transaction.service.js`, `repos/transaction.repo.js`; FE `PosPage.tsx` | Stok, ownership, idempotensi, audit, pagination; retur & cicilan | F4 |
+| Pengeluaran & OCR | **Selesai** | `expense.service.js`, `expense.repo.js`; FE `ExpensesOcrPage.tsx` | Bukti privat, progres verifikasi, approve, audit, rate limit | F5 |
+| Master & Kamus | **Selesai** | `InventoryPage.tsx` + `features/inventory/*` | `/inventory` + upload foto + gating kasir + kamus 18 tabel | F2 |
+| HPP | **Selesai** | `utils/hppCalculator.js`, `hpp.service.js`; FE accordion + sticky summary | Snapshot/cache invalidation/paritas CI | F3 |
+| Dashboard/AI | **Selesai** | `DashboardAiPage.tsx`, `features/dashboard/*`; `ai.service.js` | Filter chip/reset, tab Audit Trail, AI owner-only, impor berbatas | F6 |
+| Frontend Foundation | **Selesai** | `services/apiClient.ts`, `hooks/useAuth.tsx`, `lib/errors.ts`, `ErrorBoundary` | Cookie + CSRF, tanpa demo password di build biasa | F0/F1 |
+| UX 11 states & komponen | **Selesai** | `components/ui/*` (Button/Card/Input/Modal/Badge/Toast/Skeleton/ErrorState) | Undo, unsaved guard, pagination, offline | F0/F4/F5 |
+| Halaman & Docs | **Selesai** | `routeConfig.ts` 9 route; `GuidePage.tsx` + `features/guide/*` | Seluruh halaman + `/guide` terstruktur | F1/F2 |
+| Test & CI | **Selesai** | `backend/tests/*` (11 file), `ai-service/tests/test_ai_service.py`, `data-science/golden_test_hpp.py` | Kontrak, ownership, audit, idempotensi, CI 4 sisi | F7 |
+| Redaksi docs lama | **Selesai** | Seluruh `docs/*.md` | Diselaraskan 16 Des 2026 | F7 |
 
 ---
 
@@ -84,7 +84,7 @@ flowchart LR
     F5 --> F6
     F6 --> F7["FASE 7<br/>Quality Gate & Go-Live"]
     F7 --> F8A["FASE 8A<br/>Hardening P1/P2"]
-    F7 --> F8B["FASE 8B<br/>Modul F Fase 2"]
+    F7 --> F8B["FASE 8B<br/>Modul F (selesai)"]
 ```
 
 **Paralel yang aman:** F2 dan F1 setelah F0; F3 setelah F2; F5 setelah F0+F1 (tidak menunggu POS).
@@ -109,7 +109,7 @@ flowchart LR
 | T-F2-02 | BE CRUD kanonik + pagination + alias deprecated | Refactor | T-F2-01 | P0 | M | [x] |
 | T-F2-03 | Upload foto S3 + thumbnail + cache | Baru | T-F0-04/2-02 | P0 | M | [x] |
 | T-F2-04 | FE `/inventory` + gating kasir + upload + modal 409 | Baru | T-F2-02/03/0-07 | P0 | L | [x] |
-| T-F2-05 | Kamus 15 tabel + test AC-07/AC-09 | Refactor | T-F2-04 | P0 | S | [x] |
+| T-F2-05 | Kamus 18 tabel + test AC-07/AC-09 | Refactor | T-F2-04 | P0 | S | [x] |
 | T-F3-01 | BE HPP kanonik + snapshot + invalidasi cache | Refactor | T-F2-01 | P0 | M | [x] |
 | T-F3-02 | Paritas `hppCalculator.js` ↔ golden 11/11 di CI | Verifikasi | T-F3-01 | P0 | S | [x] |
 | T-F3-03 | FE accordion/sticky/WMA0/unsaved guard | Refactor | T-F3-01/0-07 | P0 | M | [x] |
@@ -158,7 +158,7 @@ flowchart LR
 - **Langkah Implementasi:**
   1. Buat skema Joi env backend (wajib/opsional, URL, enum, panjang minimum) dan gagalkan start dengan pesan nama variabel.
   2. Tambahkan `COMPUTE_SERVICE_URL`, `INTERNAL_API_TOKEN`, `REDIS_URL`, `S3_*`, `STORAGE_DRIVER`, `CORS_ORIGIN` ke validasi + `.env.example` placeholder `[REDACTED]`.
-  3. Validasi env AI (`INTERNAL_API_TOKEN`, `GEMINI_API_KEY` opsional, timeout, threshold); gagal cepat bila token internal kosong di produksi.
+  3. Validasi env AI (`INTERNAL_API_TOKEN`, `LLM_API_KEY` opsional, timeout, threshold); gagal cepat bila token internal kosong di produksi.
   4. Pastikan log startup tidak mencetak nilai secret.
 - **Definition of Done:**
   - [x] Menghapus satu env wajib → proses gagal start dengan nama variabel.
@@ -170,10 +170,10 @@ flowchart LR
 - **Status Kode Eksisting:** `[SUDAH SESUAI — VERIFIKASI]` untuk migrasi; `[REFACTOR / SELARASKAN]` untuk repository.
 - **Prioritas & Dependensi:** P0 | Bergantung pada: T-F0-01
 - **Referensi Dokumen:** `DATABASE §4–§7` | `API_CONTRACT §1 K3` | `ARCHITECTURE §7, §8.1 poin 3`
-- **Temuan Kode Saat Ini (Fakta Repo):** `backend/database/migrations/001..006.sql` mendefinisikan 15 tabel + 2 view; `migrate.js` up/down/status/reset; **151 kemunculan `?`** di `backend/src/repositories/*.js`; `src/config/db.js` masih menerjemahkan `?`→`$n`.
+- **Temuan Kode Saat Ini (Fakta Repo):** `backend/database/migrations/` kini berisi `001..009` (18 tabel + 2 view); `migrate.js` up/down/status/reset; penerjemah `?`→`$n` sudah dihapus dari `src/config/db.js`.
 - **Target File:** `backend/database/migrations/*.sql` (hanya bila bug), `backend/src/repositories/*.js` (8 file), `backend/src/config/db.js`, `backend/package.json`, `backend/package-lock.json`
 - **Langkah Implementasi:**
-  1. Jalankan `npm run db:migrate` pada database uji kosong; verifikasi 15 tabel + 2 view, lalu `db:migrate:down`/`reset` sampai bersih.
+  1. Jalankan `npm run db:migrate` pada database uji kosong; verifikasi 18 tabel + 2 view, lalu `db:migrate:down`/`reset` sampai bersih.
   2. Konversi seluruh query repository ke `$1, $2, ...` (mulai `user`, `product`, `material`, `transaction`, `expense`, `hpp`, `ai`, `dictionary`).
   3. Hapus `toPgPlaceholders` dari `config/db.js` setelah tidak ada pemakai.
   4. Perbarui `package-lock.json` (`npm install`) agar `mysql2` hilang.
@@ -374,7 +374,7 @@ flowchart LR
 - **Cara Verifikasi:** curl upload + HEAD object; cek cache key.
 
 #### [x] T-F2-04 — FE: Halaman `/inventory`, Gating Kasir, Upload & Modal 409
-- **Status Kode Eksisting:** `[BUAT BARU]` (FE hanya 5 route)
+- **Status Kode Eksisting:** `[BUAT BARU]` (saat audit, FE baru punya 5 route)
 - **Prioritas & Dependensi:** P0 | Bergantung pada: T-F2-02/03, T-F0-07
 - **Referensi Dokumen:** `USE_CASE UC-M01–M11, §2` | `DESIGN §6.7` | `AC-07/AC-09`
 - **Temuan Kode Saat Ini (Fakta Repo):** `routeConfig.ts` tanpa `inventory`; `AppShell` tanpa menu; tidak ada form/upload.
@@ -387,15 +387,15 @@ flowchart LR
 - **Definition of Done:** [x] Menu tampil sesuai role; CRUD + upload + 409 berfungsi; AC-07/AC-09.
 - **Cara Verifikasi:** `npm run build`; uji role kasir/pemilik; upload 1/4 MB.
 
-#### [x] T-F2-05 — Kamus 15 Tabel + Test
-- **Status Kode Eksisting:** `[REFACTOR / SELARASKAN]` (kamus 13/14 tabel)
+#### [x] T-F2-05 — Kamus 18 Tabel + Test
+- **Status Kode Eksisting:** `[REFACTOR / SELARASKAN]` (kamus awalnya 13/14 tabel)
 - **Prioritas & Dependensi:** P0 | Bergantung pada: T-F2-04
 - **Referensi Dokumen:** `DATABASE §4` | `USE_CASE UC-M10` | `AC-07`
-- **Temuan Kode Saat Ini (Fakta Repo):** `dictionary.repo.js` mendaftar tabel lama; migrasi kini 15 tabel.
+- **Temuan Kode Saat Ini (Fakta Repo):** `dictionary.repo.js` awalnya mendaftar tabel lama; migrasi kini 18 tabel.
 - **Target File:** `backend/src/repositories/dictionary.repo.js`, `controllers/dictionary.controller.js`, `InventoryPage.tsx`
-- **Langkah Implementasi:** perbarui daftar 15 tabel (`audit_logs`, `idempotency_keys`), jumlah baris; tampilkan di tab Kamus.
-- **Definition of Done:** [x] `GET /dictionary` mengembalikan 15 tabel; UI menampilkan.
-- **Cara Verifikasi:** curl `/dictionary`; cek `tables.length = 15`.
+- **Langkah Implementasi:** perbarui daftar tabel (`audit_logs`, `idempotency_keys`, `sales_returns`, `sales_return_items`, `transaction_payments`), jumlah baris; tampilkan di tab Kamus.
+- **Definition of Done:** [x] `GET /dictionary` mengembalikan 18 tabel; UI menampilkan.
+- **Cara Verifikasi:** curl `/dictionary`; cek `tables.length = 18`.
 
 ### FASE 3 — Kalkulator HPP (Opsi B: di Node)
 
@@ -503,11 +503,11 @@ flowchart LR
 - **Status Kode Eksisting:** `[REFACTOR / SELARASKAN]`
 - **Prioritas & Dependensi:** P0 | Bergantung pada: T-F0-06
 - **Referensi Dokumen:** `API_CONTRACT §8` | `ARCHITECTURE §9.2` | `SECURITY (C-01/M-03)`
-- **Temuan Kode Saat Ini (Fakta Repo):** `ai-service/app/routers/ocr.py` memakai rute lama; `gemini_client.py` menerima API key dari settings; belum ada header `x-goog-api-key`.
-- **Target File:** `ai-service/app/routers/ocr.py`, `app/api/v1/*`, `app/services/gemini_client.py`, `app/schemas.py`, `main.py`
+- **Temuan Kode Saat Ini (Fakta Repo):** `ai-service/app/api/v1/ocr.py` memakai `/internal/v1/ocr`; `gemini_client.py` mengirim kunci di header `Authorization` ke `{LLM_BASE_URL}/chat/completions`.
+- **Target File:** `ai-service/app/api/v1/ocr.py`, `app/services/gemini_client.py`, `app/schemas/*`, `main.py`
 - **Langkah Implementasi:**
   1. Pindahkan rute ke `/internal/v1/ocr` + dependency token.
-  2. Kirim Gemini key via header `x-goog-api-key`; hapus `google-generativeai` bila tak dipakai.
+  2. Kirim kunci LLM via header `Authorization: Bearer`; hapus `google-generativeai` bila tak dipakai.
   3. Kembalikan raw data + `confidence`/`model_config_used`; **tanpa** infer kategori/fallback (milik Node).
 - **Definition of Done:** [x] Tanpa token → 401; hasil OCR terstruktur; tidak ada duplikasi logika kategori.
 - **Cara Verifikasi:** pytest AI + curl multipart.
@@ -518,7 +518,7 @@ flowchart LR
 - **Referensi Dokumen:** `USE_CASE UC-E01` | `ARCHITECTURE §7` | `SECURITY (H-03)`
 - **Temuan Kode Saat Ini (Fakta Repo):** `expense.service.js` memanggil URL AI langsung (loopback), fallback lokal, validasi mime/size; belum lewat `computeClient`/rate limit Redis.
 - **Target File:** `backend/src/services/expense.service.js`, `clients/computeClient.js`, `routes/expense.routes.js`, `middleware/rateLimit.js`
-- **Langkah Implementasi:** scan memakai computeClient (timeout < 18 dtk), fallback Gemini→Tesseract→draf lokal di Node, rate 10/mnt, error map ke `AI_*`.
+- **Langkah Implementasi:** scan memakai computeClient (timeout < 18 dtk), fallback LLM vision→Tesseract→draf lokal di Node, rate 10/mnt, error map ke `AI_*`.
 - **Definition of Done:** [x] AI mati → draf fallback; request >10/mnt → 429.
 - **Cara Verifikasi:** chaos AI; 11 scan.
 
@@ -571,7 +571,7 @@ flowchart LR
 - **Prioritas & Dependensi:** P0 | Bergantung pada: T-F0-06
 - **Referensi Dokumen:** `API_CONTRACT §8` | `ARCHITECTURE §9.2/§9.6` | `USE_CASE UC-D03–D05, S01`
 - **Temuan Kode Saat Ini (Fakta Repo):** rute lama `/forecast/run`, `/insights/weekly`, `/insights/chat`; `wrangling.py` ada di `data-science/` belum dipanggil; tanpa token internal.
-- **Target File:** `ai-service/app/routers/{forecast,insights}.py`, `services/{forecast,insights}_service.py`, `api/v1/*`, `engines/wrangling.py` (baru), `main.py`
+- **Target File:** `ai-service/app/api/v1/{forecast,insights}.py`, `services/{forecast,insights}_service.py`, `engines/wrangling.py`, `main.py`
 - **Langkah Implementasi:** pindahkan rute ke `/internal/v1/*`; tambah `/wrangle` + `/health`; token + request-id; 12 guardrail tetap.
 - **Definition of Done:** [x] Rute internal berfungsi; tanpa token 401; pytest lulus.
 - **Cara Verifikasi:** `pytest ai-service/tests -q`; curl internal.
@@ -580,7 +580,7 @@ flowchart LR
 - **Status Kode Eksisting:** `[REFACTOR / SELARASKAN]`
 - **Prioritas & Dependensi:** P0 | Bergantung pada: T-F4-01, T-F5-03, T-F6-01
 - **Referensi Dokumen:** `USE_CASE UC-D01–D07, §9.2` | `SECURITY (AI-01/H-05)` | `API_CONTRACT §3.6`
-- **Temuan Kode Saat Ini (Fakta Repo):** `ai.routes.js` membuka chat/forecast/insight untuk semua login; `dashboard.service.js` impor tanpa batas baris/kolom; belum ada endpoint audit.
+- **Temuan Kode Saat Ini (Fakta Repo):** `ai.routes.js` kini memakai `requireRole('owner')` untuk seluruh AI; `dashboard.service.js` membatasi impor 10.000 baris/30 kolom; endpoint audit tersedia di `GET /audit-logs`.
 - **Target File:** `backend/src/routes/ai.routes.js`, `app.js`, `services/dashboard.service.js`, `routes/{dashboard,ai}.routes.js`, `services/audit.service.js`, `repositories/ai.repo.js`
 - **Langkah Implementasi:**
   1. Semua 3 endpoint AI → `requireRole('owner')`; alias deprecated.
@@ -642,7 +642,7 @@ flowchart LR
 - **Prioritas & Dependensi:** P1 | Bergantung pada: T-F7-03
 - **Referensi Dokumen:** `ARCHITECTURE 2.4` | `DATABASE 1.0`
 - **Target File:** `PRD.md`, `docs/USE_CASE_FINAL.md`, `docs/SECURITY_DESIGN_AUDIT.md`
-- **Langkah Implementasi:** ganti MySQL/`mysqldump`/14 tabel → PostgreSQL/`pg_dump`/15 tabel; naikkan versi + changelog.
+- **Langkah Implementasi:** ganti MySQL/`mysqldump`/14 tabel → PostgreSQL/`pg_dump`/18 tabel; naikkan versi + changelog (selesai 16 Des 2026).
 - **Definition of Done:** [x] Grep MySQL/mysqldump/14 tabel = 0 (kecuali catatan historis).
 - **Cara Verifikasi:** grep docs; review diff.
 
@@ -666,7 +666,7 @@ flowchart LR
 | T-F8A-02 | Agregasi dashboard/advisor ke SQL | `[x] SELESAI` | `ARCHITECTURE §8.2 poin 1`, `DATABASE §5` | gunakan GROUP BY + agregat SQL berparameter (`getDashboardAggregates`, `getExpenseAggregates`); hapus muat 500/300 baris ke memori | KPI identik; query pakai indeks |
 | T-F8A-03 | Hapus translator `?`, alias lama, restrukturisasi To-Be | `[x] SELESAI` | `ARCHITECTURE §9.7` | hapus `toPgPlaceholders`, alias deprecated, pindah `clients/`, `api/v1`, `engines`, `wrangling` | Tidak ada alias/translator; test hijau |
 
-### FASE 8B — Fitur Modul F Fase 2
+### FASE 8B — Fitur Modul F (selesai, v3.0)
 
 | ID | Task | Status Awal | Referensi | Langkah Kunci | DoD |
 |---|---|---|---|---|---|

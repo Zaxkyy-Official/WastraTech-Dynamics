@@ -88,7 +88,7 @@ def _looks_like_prompt_injection(text: str) -> bool:
 def _safe_ai_output(text: str) -> Optional[str]:
     if not text:
         return None
-    if SECRET_OUTPUT_PATTERN.search(text):
+    if SECRET_OUTPUT_PATTERN.search(text) or _is_placeholder_text(text):
         return None
     return text
 
@@ -102,6 +102,56 @@ def _text_to_list(value: object) -> List[str]:
         return ["-"]
     parts = [part.strip(" -") for part in re.split(r"(?<=[.!?])\s+|\n+", text) if part.strip(" -")]
     return (parts or [text])[:6]
+
+PLACEHOLDER_ONLY_PATTERN = re.compile(r"^[\s.\-•…–—_*]+$")
+PLACEHOLDER_TEXT_PATTERN = re.compile(
+    r"^(\.\.\.|n/?a|string|isi di sini|null|none|tbd|placeholder)$", re.IGNORECASE
+)
+MEANINGFUL_CHAR_PATTERN = re.compile(r"[0-9A-Za-zÀ-ÿ]")
+WEEKLY_INSIGHT_KEYS = ("ringkasan", "sorotan", "risiko", "rekomendasi")
+MIN_SUMMARY_CHARS = 15
+MIN_BULLET_CHARS = 10
+
+
+def _is_placeholder_text(text: object) -> bool:
+    stripped = str(text or "").strip()
+    return (
+        not stripped
+        or bool(PLACEHOLDER_ONLY_PATTERN.match(stripped))
+        or bool(PLACEHOLDER_TEXT_PATTERN.match(stripped.strip(" .-*")))
+    )
+
+
+def _meaningful_len(text: object) -> int:
+    return len(MEANINGFUL_CHAR_PATTERN.findall(str(text or "")))
+
+
+def _to_bullets(value: object) -> List[str]:
+    """List keluaran model dinormalkan jadi butir teks; string dipecah per baris/titik."""
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    text = str(value or "").strip()
+    if not text:
+        return []
+    return [part.strip(" -•*") for part in re.split(r"\n+|(?<=[.!?])\s+", text) if part.strip(" -•*")]
+
+
+def is_valid_weekly_insight(data: object) -> bool:
+    """Tolak output yang kosong, berupa placeholder, atau terlalu pendek untuk dibilang analisis."""
+    if not isinstance(data, dict) or any(key not in data for key in WEEKLY_INSIGHT_KEYS):
+        return False
+    summary = str(data.get("ringkasan") or "").strip()
+    if _is_placeholder_text(summary) or _meaningful_len(summary) < MIN_SUMMARY_CHARS:
+        return False
+    for key in ("sorotan", "risiko", "rekomendasi"):
+        bullets = _to_bullets(data.get(key))
+        if not bullets:
+            return False
+        for bullet in bullets:
+            if _is_placeholder_text(bullet) or _meaningful_len(bullet) < MIN_BULLET_CHARS:
+                return False
+    return True
+
 
 def _build_deterministic_weekly_insight(req: WeeklyInsightRequest) -> Dict[str, str]:
     stok_list = ", ".join(req.stok_menipis) if req.stok_menipis else "tidak ada bahan kritis"

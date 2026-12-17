@@ -22,6 +22,7 @@ import type {
   WeeklyInsight,
 } from '../types';
 import apiClient, { isApiError } from './apiClient';
+import { dedupeForecasts } from '../lib/forecastFormat';
 import { dummyDashboardData } from './mockData';
 
 /** Endpoint tambahan T-F6-03 (kontrak backend §3.6/§3.8). */
@@ -185,10 +186,9 @@ function mapSummaryPayload(
       ? filters.segmen
       : 'Semua';
   const catalogProducts = Array.isArray(raw?.catalog_products) ? raw.catalog_products : [];
+  // Kandidat lengkap (bukan Top 5) agar UI bisa mengurutkan per unit maupun per omzet.
   const produkTerlaris = catalogProducts
     .filter((item) => Number(item.qty_terjual || 0) > 0)
-    .sort((a, b) => Number(b.omzet_produk || 0) - Number(a.omzet_produk || 0))
-    .slice(0, 5)
     .map((item) => ({
       nama: String(item.nama || '-'),
       kategori: String(item.kategori || '-'),
@@ -328,11 +328,12 @@ type RawForecast = Record<string, unknown>;
 function mapForecast(raw: RawForecast): DashboardForecast {
   const target = String(raw.target || '');
   const meta = FORECAST_TARGET_META[target] || { label: target || 'Target forecast', satuan: '' };
+  const unit = String(raw.unit || meta.satuan);
   return {
     id: String(raw.id || target),
     target,
     label: meta.label,
-    satuan: meta.satuan,
+    satuan: unit || meta.satuan,
     periode: String(raw.periode || ''),
     nilai_prediksi: Number(raw.nilai_prediksi || 0),
     stok_pengaman: Number(raw.stok_pengaman || 0),
@@ -342,6 +343,14 @@ function mapForecast(raw: RawForecast): DashboardForecast {
     rmse: Number(raw.rmse || 0),
     model_version: String(raw.model_version || 'ridge-v1'),
     data_origin: String(raw.data_origin || 'ASLI'),
+    target_type:
+      raw.target_type === 'sales' || raw.target_type === 'material'
+        ? raw.target_type
+        : target === 'penjualan_mingguan'
+          ? 'sales'
+          : 'material',
+    unit,
+    status: raw.status ? String(raw.status) : undefined,
   };
 }
 
@@ -374,7 +383,7 @@ export async function getForecasts(
     );
     const rows = res.data?.data?.forecasts;
     if (Array.isArray(rows) && rows.length > 0) {
-      return { status: 'success', data: rows.map(mapForecast) };
+      return { status: 'success', data: dedupeForecasts(rows.map(mapForecast)) };
     }
     return { status: 'success', data: [] };
   } catch (error) {
@@ -402,7 +411,10 @@ export async function runForecast(params: {
     { signal: params.signal }
   );
   const rows = res.data?.data?.forecasts;
-  return { status: 'success', data: Array.isArray(rows) ? rows.map(mapForecast) : [] };
+  return {
+    status: 'success',
+    data: Array.isArray(rows) ? dedupeForecasts(rows.map(mapForecast)) : [],
+  };
 }
 
 /** Impor tabular owner-only (multipart `file` + `data_origin`). */

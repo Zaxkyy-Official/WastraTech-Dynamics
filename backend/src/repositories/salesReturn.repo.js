@@ -1,14 +1,7 @@
 const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const { writeAuditLog } = require('../services/audit.service');
-
-function round2(value) {
-  return Math.round(Number(value || 0) * 100) / 100;
-}
-
-function roundQty(value) {
-  return Math.round(Number(value || 0) * 1000) / 1000;
-}
+const { round2, roundQty } = require('../utils/number');
 
 function mapReturnRow(row, items = []) {
   if (!row) return null;

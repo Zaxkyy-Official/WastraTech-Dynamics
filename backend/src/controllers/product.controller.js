@@ -56,7 +56,10 @@ async function uploadImage(req, res, next) {
 
 async function create(req, res, next) {
   try {
-    const product = await productService.createProduct(req.body);
+    const product = await productService.createProduct(req.body, {
+      actorId: req.user?.id || null,
+      ip: req.ip || null,
+    });
     return sendSuccess(res, { product }, 'Produk baru berhasil ditambahkan ke katalog.', 201);
   } catch (err) {
     return next(err);

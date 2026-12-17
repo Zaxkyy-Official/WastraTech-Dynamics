@@ -1,134 +1,35 @@
 const { query, withTransaction } = require('../config/db');
 const { writeAuditLog } = require('../services/audit.service');
+const { formatDateOnly } = require('../utils/dateWib');
+const { roundQty, toNumberOrNull } = require('../utils/number');
+const {
+  buildOrderBy: buildSharedOrderBy,
+  normalizePagination: normalizeSharedPagination,
+} = require('../utils/pagination');
+const {
+  aggregateDemand,
+  buildStockMap,
+  buildWhereSql,
+  computeShortage,
+  defaultNominal,
+  defaultSisa,
+  importedNominal,
+  importedSisa,
+  importedTanggalBayar,
+  mapTransactionRow,
+  transactionAuditSnapshot,
+} = require('./transaction.mapper');
 const salesReturnRepo = require('./salesReturn.repo');
 const transactionPaymentRepo = require('./transactionPayment.repo');
 
 const ENTITY_TYPE = 'transaction';
 
-function formatDateOnly(val) {
-  if (!val) return null;
-  if (typeof val === 'string') {
-    const m = val.match(/^(\d{4}-\d{2}-\d{2})/);
-    if (!m) return null;
-    return m[1];
-  }
-  if (val instanceof Date && !Number.isNaN(val.getTime())) {
-    const y = val.getFullYear();
-    const m = String(val.getMonth() + 1).padStart(2, '0');
-    const d = String(val.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-  return null;
-}
 
-function defaultNominal(statusBayar, total) {
-  if (statusBayar === 'lunas') return total;
-  if (statusBayar === 'dp') return Math.round(total * 0.5 * 100) / 100;
-  return 0;
-}
 
-function defaultSisa(statusBayar, total, nominalDibayar) {
-  if (statusBayar === 'lunas') return 0;
-  return Math.max(0, Math.round((total - nominalDibayar) * 100) / 100);
-}
 
-function roundQty(value) {
-  return Math.round(Number(value || 0) * 1000) / 1000;
-}
 
-function mapTransactionRow(row, items = [], returnSummary = null) {
-  const total = Number(row.total || 0);
-  const totalHpp = Number(row.total_hpp || 0);
-  const labaKotor = Number(row.laba_kotor || 0);
-  let marginPersen = 0;
-  if (total > 0) marginPersen = Math.round((labaKotor / total) * 1000) / 10;
 
-  const statusBayar = row.status_bayar || 'lunas';
-  const hasNominal = row.nominal_dibayar !== null && row.nominal_dibayar !== undefined;
-  let nominalDibayar = 0;
-  if (hasNominal) nominalDibayar = Number(row.nominal_dibayar);
-  else nominalDibayar = defaultNominal(statusBayar, total);
 
-  const hasSisa = row.sisa_tagihan !== null && row.sisa_tagihan !== undefined;
-  let sisaTagihan = 0;
-  if (hasSisa) sisaTagihan = Number(row.sisa_tagihan);
-  else sisaTagihan = defaultSisa(statusBayar, total, nominalDibayar);
-
-  return {
-    id: row.id,
-    kode_transaksi: row.kode_transaksi,
-    tanggal: row.tanggal,
-    pelanggan_tipe: row.pelanggan_tipe,
-    nama_pelanggan_anonim: row.nama_pelanggan_anonim,
-    total,
-    total_hpp: totalHpp,
-    laba_kotor: labaKotor,
-    margin_persen: marginPersen,
-    metode_bayar: row.metode_bayar,
-    status_bayar: statusBayar,
-    nominal_dibayar: nominalDibayar,
-    sisa_tagihan: sisaTagihan,
-    tanggal_bayar: row.tanggal_bayar || null,
-    tanggal_jatuh_tempo: formatDateOnly(row.tanggal_jatuh_tempo),
-    data_origin: row.data_origin,
-    created_by: row.created_by,
-    created_at: row.created_at,
-    items: items.map((it) => ({
-      id: it.id,
-      product_id: it.product_id,
-      product_nama: it.product_nama || '',
-      product_kategori: it.product_kategori || '',
-      image_url: it.image_url || '/products/sekar-jagad.svg',
-      qty: Number(it.qty || 0),
-      harga_satuan: Number(it.harga_satuan || 0),
-      hpp_snapshot: Number(it.hpp_snapshot || 0),
-      subtotal: Number(it.subtotal || 0),
-    })),
-  };
-}
-
-function buildWhereSql(clauses) {
-  if (clauses.length === 0) return '';
-  return `WHERE ${clauses.join(' AND ')}`;
-}
-
-function aggregateDemand(items) {
-  const demand = new Map();
-  for (const item of items) {
-    const previous = demand.get(item.product_id) || 0;
-    demand.set(item.product_id, roundQty(previous + Number(item.qty || 0)));
-  }
-  return demand;
-}
-
-function computeShortage(stockMap, demandMap) {
-  const shortage = [];
-  for (const [productId, demanded] of demandMap.entries()) {
-    const stockRow = stockMap.get(productId);
-    let tersedia = 0;
-    if (stockRow) tersedia = roundQty(stockRow.stok_tersedia);
-    if (!stockRow || demanded > tersedia) {
-      let nama = productId;
-      if (stockRow) nama = stockRow.nama;
-      shortage.push({
-        product_id: productId,
-        nama,
-        tersedia,
-        diminta: demanded,
-        kurang: roundQty(demanded - tersedia),
-      });
-    }
-  }
-  return shortage;
-}
-
-function buildStockMap(rows) {
-  const map = new Map();
-  for (const row of rows) {
-    map.set(row.id, { id: row.id, nama: row.nama, stok_tersedia: roundQty(row.stok_tersedia) });
-  }
-  return map;
-}
 
 // Row-level locking (FOR UPDATE) dengan urutan id tetap agar tidak deadlock antar transaksi.
 async function lockProducts(tx, productIds) {
@@ -145,37 +46,6 @@ async function lockProducts(tx, productIds) {
   return buildStockMap(rows);
 }
 
-function toNumberOrNull(value) {
-  if (value === null || value === undefined) return null;
-  return Number(value);
-}
-
-function transactionAuditSnapshot(row, items = []) {
-  if (!row) return null;
-  return {
-    kode_transaksi: row.kode_transaksi,
-    tanggal: row.tanggal,
-    pelanggan_tipe: row.pelanggan_tipe,
-    nama_pelanggan_anonim: row.nama_pelanggan_anonim,
-    total: toNumberOrNull(row.total),
-    total_hpp: toNumberOrNull(row.total_hpp),
-    laba_kotor: toNumberOrNull(row.laba_kotor),
-    metode_bayar: row.metode_bayar,
-    status_bayar: row.status_bayar,
-    nominal_dibayar: toNumberOrNull(row.nominal_dibayar),
-    sisa_tagihan: toNumberOrNull(row.sisa_tagihan),
-    tanggal_bayar: row.tanggal_bayar || null,
-    tanggal_jatuh_tempo: formatDateOnly(row.tanggal_jatuh_tempo),
-    data_origin: row.data_origin,
-    items: items.map((item) => ({
-      product_id: item.product_id,
-      qty: roundQty(item.qty),
-      harga_satuan: toNumberOrNull(item.harga_satuan),
-      hpp_snapshot: toNumberOrNull(item.hpp_snapshot),
-      subtotal: toNumberOrNull(item.subtotal),
-    })),
-  };
-}
 
 const LIST_SORT_COLUMNS = Object.freeze({
   tanggal: 't.tanggal',
@@ -188,33 +58,11 @@ const LIST_DEFAULT_LIMIT = 50;
 const LIST_MAX_LIMIT = 200;
 
 // K9: hanya kolom whitelist yang masuk ORDER BY; tie-break id agar halaman stabil.
-function buildOrderBy(sort) {
-  const tokens = String(sort || '')
-    .split(',')
-    .map((token) => token.trim())
-    .filter(Boolean);
-  const parts = [];
-  for (const token of tokens) {
-    const descending = token.startsWith('-');
-    const field = descending ? token.slice(1) : token;
-    const column = LIST_SORT_COLUMNS[field];
-    if (!column) continue;
-    let direction = 'ASC';
-    if (descending) direction = 'DESC';
-    parts.push(`${column} ${direction}`);
-  }
-  if (parts.length === 0) return LIST_DEFAULT_ORDER_BY;
-  return `${parts.join(', ')}, t.id ASC`;
-}
+const buildOrderBy = (sort) =>
+  buildSharedOrderBy(sort, LIST_SORT_COLUMNS, LIST_DEFAULT_ORDER_BY, 't.id ASC');
 
-function normalizePagination({ page, limit } = {}) {
-  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
-  const safeLimit = Math.min(
-    LIST_MAX_LIMIT,
-    Math.max(1, Number.parseInt(limit, 10) || LIST_DEFAULT_LIMIT),
-  );
-  return { page: safePage, limit: safeLimit };
-}
+const normalizePagination = (filters) =>
+  normalizeSharedPagination(filters, { defaultLimit: LIST_DEFAULT_LIMIT, maxLimit: LIST_MAX_LIMIT });
 
 // Filter dinamis berparameter $n dan ramah indeks (tanggal/status/origin).
 function buildListFilters({
@@ -644,6 +492,15 @@ async function updateTransactionStatus(id, fields, audit = {}) {
 }
 
 /** DELETE /transactions/:id (owner): pulihkan stok seluruh item, hapus transaksi, tulis audit before. */
+/** DEF-01: hitung dokumen retur untuk mencegah delete yang berujung 500 (FK RESTRICT). */
+async function countSalesReturns(transactionId) {
+  const { rows } = await query(
+    'SELECT COUNT(*)::int AS total FROM sales_returns WHERE transaction_id = $1',
+    [transactionId],
+  );
+  return Number(rows[0]?.total || 0);
+}
+
 async function deleteTransactionAtomic(id, audit = {}) {
   let notFound = false;
   let restoredItems = [];
@@ -697,23 +554,8 @@ async function deleteTransactionAtomic(id, audit = {}) {
 }
 
 
-function importedNominal(row) {
-  if (row.nominal_dibayar !== null && row.nominal_dibayar !== undefined) return row.nominal_dibayar;
-  return defaultNominal(row.status_bayar, Number(row.total || 0));
-}
 
-function importedSisa(row) {
-  if (row.sisa_tagihan !== null && row.sisa_tagihan !== undefined) return row.sisa_tagihan;
-  const total = Number(row.total || 0);
-  const nominal = Number(importedNominal(row) || 0);
-  return defaultSisa(row.status_bayar, total, nominal);
-}
 
-function importedTanggalBayar(row) {
-  if (row.tanggal_bayar) return row.tanggal_bayar;
-  if (row.status_bayar === 'belum_bayar') return null;
-  return row.tanggal;
-}
 
 async function bulkInsertImportedTransactions(rows) {
   let inserted = 0;
@@ -983,6 +825,7 @@ module.exports = {
   listTransactions,
   listTransactionsPage,
   findTransactionById,
+  countSalesReturns,
   createTransactionAtomic,
   updateTransactionStatus,
   updateTransaction: updateTransactionAtomic,

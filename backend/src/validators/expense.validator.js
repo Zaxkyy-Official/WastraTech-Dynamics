@@ -1,4 +1,5 @@
 const Joi = require('joi');
+const { strictDateField } = require('./dateField');
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -28,7 +29,7 @@ const expenseItemSchema = Joi.object({
 }).or('nama_bahan', 'nama_item');
 
 const createExpenseSchema = Joi.object({
-  tanggal: Joi.date().iso().optional(),
+  tanggal: strictDateField().optional(),
   toko: Joi.string().trim().min(2).max(160).required(),
   kategori: Joi.string().trim().min(2).max(60).required(),
   total: Joi.number().min(0).required(),
@@ -43,7 +44,7 @@ const createExpenseSchema = Joi.object({
 });
 
 const updateExpenseSchema = Joi.object({
-  tanggal: Joi.date().iso(),
+  tanggal: strictDateField(),
   toko: Joi.string().trim().min(2).max(160),
   kategori: Joi.string().trim().min(2).max(60),
   total: Joi.number().min(0),

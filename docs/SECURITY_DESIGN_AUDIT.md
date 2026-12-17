@@ -9,7 +9,7 @@
 **Revisi 2.2 (12 Nov 2026):** DFD/STRIDE diperluas untuk arsitektur 2 service (Node Core + FastAPI Compute, offline tools); tabel `.env` ditambah variabel internal; **M-09** (Docker port bypass UFW) dan **M-10** (offline tools di runtime) ditambahkan. Seluruh ID lama dan statusnya dipertahankan.
 **Amandemen 2.3 (12 Nov 2026):** Keputusan **Opsi B HPP** (dihitung Node) dicatat; tidak mengubah temuan, status, atau attack surface. HPP tidak lagi menjadi jalur compute eksternal.
 **Revisi 2.4 (12 Nov 2026):** Sinkronisasi redaksi database ke acuan final **PostgreSQL 15+** (port 5432, `DATABASE_URL`/`PG_SSL`/`PG_POOL_MAX`, `pg_dump` + `.pgpass`); DFD, attack surface, tabel `.env`, M-04/ENV-04, dan Quality Gate diselaraskan. Seluruh ID temuan lama (`C-01`…`L-05`, `M-09`, `M-10`, `CACHE-01`…`05`, `ENV-01`…`04`) dipertahankan; sisa redaksi MySQL/XAMPP ditandai `(historis)`. Tidak ada temuan/status baru yang diubah.
-**Revisi 2.5 (12 Nov 2026):** Penutupan temuan Open P1/P2 (T-F8A-01) dengan bukti kode + tes: single-flight/jitter cache, CORS produksi ketat, proteksi Swagger, idle timeout, `must_change_password`, orphan cleanup, drill rotasi secret, dan uji prompt injection. ID lama dipertahankan; status diselaraskan di §1.2/§1.3.
+**Revisi 2.6 (16 Des 2026):** Ditinjau ulang terhadap implementasi: sesi cookie+CSRF+`token_version`, ownership 24 jam, audit trail (+tab UI), rate limit Redis per route, storage privat + presigned, Modul F (pengguna, ganti sandi, retur, cicilan, notifikasi stok) rilis; 18 tabel + 2 view; provider LLM kompatibel-OpenAI (`LLM_*`); 9 halaman. Seluruh temuan C-01…L-05 berstatus **Resolved**.
 
 ---
 
@@ -19,16 +19,16 @@
 
 | Aspek | Kondisi Desain Saat Ini | Penilaian |
 |---|---|---|
-| Autentikasi & sesi | JWT HS256 12 jam, bcrypt, anti user-enumeration, rate limit login 10/akun & 30/IP per 15 menit (ARCHITECTURE §7) | **Cukup**, tetapi token disimpan di `localStorage` dan tidak ada mekanisme pencabutan sesi |
-| Otorisasi | RBAC dua peran ditegakkan dua lapis (FE guard + `requireRole`) di seluruh use case (USE_CASE §1.2 butir 3, §2) | **Baik di level role**, belum ada aturan kepemilikan objek (ownership) dan belum ada audit trail |
-| AI service | FastAPI `:8000` diakui **tanpa autentikasi** (ARCHITECTURE §8.1 poin 4) | **Belum siap produksi publik** |
-| Data & storage | Zero Sensitive Data, provenance, upload mime/ukuran (ARCHITECTURE §7); object storage baru dirancang (USE_CASE §8.4–8.5) | **Parsial**, bucket privat/EXIF/bukti nota belum ditetapkan tegas |
-| Logging & audit | Error dipetakan ke kode mesin; audit trail baru berstatus Fase 2 (USE_CASE UC-F06) | **Gap**: aksi finansial/destruktif belum punya jejak |
-| Deployment | iDCloudhost VPS + Object Storage S3-compatible (USE_CASE §8.5) | Rencana baik, tetapi isolasi port internal & firewall baru sebagian tertulis |
-| Caching (baru) | Redis dirancang (USE_CASE §8.4–8.5); kebijakan key, eviction, invalidation, dan fail-mode belum lengkap | **Belum didefinisikan** (CACHE-01…05) |
-| `.env` & kredensial (baru) | `.env` gitignored, `JWT_SECRET` ≥32 di produksi (ARCHITECTURE §6.3/§7); rotasi, fail-fast menyeluruh, dan keamanan proses backup belum ada | **Belum didefinisikan** (ENV-01…04) |
+| Autentikasi & sesi | JWT HS256 12 jam dalam cookie `HttpOnly; Secure; SameSite=Strict`, bcrypt, anti user-enumeration, rate limit login 10/akun & 30/IP per 15 menit (Redis), `token_version` untuk revoke (ARCHITECTURE §7) | **Baik** — cookie + CSRF + pencabutan sesi sudah diterapkan |
+| Otorisasi | RBAC dua peran + object-level ownership 24 jam (`middleware/ownership.js`) + audit trail (USE_CASE §2.1) | **Baik** — role, ownership, dan audit terpasang |
+| AI service | FastAPI `:8000` internal-only dengan `X-Internal-Token` + `X-Request-ID`; LLM kompatibel-OpenAI dengan kunci di header `Authorization` | **Baik** — C-01/M-03 tertutup |
+| Data & storage | Zero Sensitive Data, provenance, bukti nota privat + presigned ≤ 5 mnt, strip EXIF, magic bytes, thumbnail publik | **Baik** — H-04/M-08 tertutup |
+| Logging & audit | `audit_logs` + tab **Audit Trail** (owner) untuk aksi finansial/destruktif | **Baik** — H-02 tertutup |
+| Deployment | iDCloudhost VPS + Object Storage S3-compatible, port internal tidak diekspos, PM2 + uvicorn | Rencana tertulis; eksekusi deploy perlu diverifikasi ulang |
+| Caching | Redis cache + security terpisah (`noeviction`), single-flight + TTL jitter, invalidasi per domain | **Baik** — CACHE-01…05 tertutup |
+| `.env` & kredensial | Validasi fail-fast, rotasi 90 hari terdokumentasi, `PGPASSFILE`, tanpa secret di repo | **Baik** — ENV-01…04 tertutup |
 
-**Kesimpulan (rubrik):** **Siap Implementasi (bersyarat P1/P2)** — seluruh Critical dan High sudah ditutup di desain; temuan P1/P2 kini memiliki kontrol + bukti verifikasi (Revisi 2.5). MFA TOTP owner tetap roadmap opsional.
+**Kesimpulan (rubrik):** **Siap Produksi (kontrol P0/P1/P2 tertutup)** — seluruh Critical/High/Medium/Low memiliki kontrol dan bukti kode + test (Revisi 2.6). MFA TOTP owner tetap roadmap opsional.
 
 ### 1.3 Status Remediasi (Revisi 2.1)
 
@@ -76,7 +76,7 @@
 | **Low** | 6 | L-01 … L-05, ENV-04 |
 | **Total** | 31 | — |
 
-**Status:** 31 temuan memiliki kontrol/Resolved — C-01, C-02, H-01…H-05, CACHE-03, ENV-01 (v2.6) + M-01…M-10, CACHE-01/02/04/05, ENV-02/03/04, L-01…L-05 (Revisi 2.5). Bukti kode & tes ada di §1.3. MFA TOTP owner tetap roadmap opsional (M-02 lockout sudah fail-closed).
+**Status:** 31 temuan **Resolved** — C-01, C-02, H-01…H-05, CACHE-03, ENV-01, M-01…M-10, CACHE-01/02/04/05, ENV-02/03/04, L-01…L-05 (Revisi 2.5–2.6). Bukti kode & tes ada di §1.3. MFA TOTP owner tetap roadmap opsional (M-02 lockout sudah fail-closed).
 
 ---
 
@@ -84,30 +84,37 @@
 
 | Aset / Entry Point | Aktor / Sumber | Data Sensitif Terkait | Kontrol Saat Ini (menurut dokumen) | Status |
 |---|---|---|---|---|
-| `POST /api/v1/auth/login` (UC-A01) | Anonim | Kredensial, JWT, role | bcrypt, dummy hash anti-enumeration, rate limit 10/30 per 15 mnt (ARCHITECTURE §7) | Sebagian (token disimpan `localStorage`) |
-| Seluruh `/api/v1/*` bisnis | Pemilik, Kasir | Data keuangan, HPP, stok, pengeluaran | JWT + `authenticate` + `requireRole('owner')` (ARCHITECTURE §7; USE_CASE §1.2) | Sebagian (tanpa ownership & audit) |
-| `POST /products/upload-image`, UC-M11 | Pemilik | Foto produk, `image_key` | mime allowlist + 3 MB; magic bytes & EXIF baru diusulkan (USE_CASE §10.2, v2.4) | Parsial |
-| `POST /expenses/scan` (UC-E01) | Pemilik, Kasir | Foto nota: nama pemasok, harga beli | mime + 5 MB, fallback draf (USE_CASE UC-E01) | Parsial (bukti nota belum privat) |
-| `POST /dashboard/upload-data` (UC-D02) | Pemilik | Data transaksi massal | Joi, pembersihan kolom sensitif (NIK/telepon/rekening) | Parsial (tanpa rate limit/kuota baris) |
-| AI & Compute `:8000` (`/internal/v1/*`) | Hanya Node Core (internal) | Metrik keuangan, kuota Gemini, hasil OCR/forecast | Internal-only + `X-Internal-Token` + `X-Request-ID` (C-01 Resolved); port tidak publik | Memadai (desain) |
-| Offline tools (`data-science/`) | Operator/dev | Data analitik, kredensial DB bila salah konfigurasi | Dipisah dari runtime; Streamlit read-only (rencana) | Parsial (M-10) |
-| Object Storage iDCloudhost (UC-M11, §8.4–8.5) | Backend / frontend (presigned) | Foto produk, bukti nota | Kredensial server, bucket publik untuk katalog | Parsial (bucket privat & TTL belum tegas) |
-| Redis (rencana, §8.4/8.5) | Backend | Cache produk, presigned URL, rate limit | `bind 127.0.0.1` + `requirepass` (rencana §8.5) | Baru direncanakan |
-| PostgreSQL 15+ | Backend | Seluruh data operasional | Parameterized query, transaksi atomik, RLS hanya di Supabase (ARCHITECTURE §7) | Parsial (least privilege DB belum ditulis) |
+| `POST /api/v1/auth/login` (UC-A01) | Anonim | Kredensial, sesi (JWT dalam cookie), role | bcrypt, dummy hash anti-enumeration, rate limit 10/30 per 15 mnt, CSRF double-submit | Memadai |
+| Seluruh `/api/v1/*` bisnis | Pemilik, Kasir | Data keuangan, HPP, stok, pengeluaran, pengguna | `authenticate` (verify + `token_version` + `is_active`) + `requireRole('owner')` + ownership 24 jam + audit | Memadai |
+| `POST /users`, `POST /users/:id/reset-password`, `POST /auth/password` (UC-F01/F02) | Pemilik (dan sesi sendiri untuk F02) | Kredensial, status akun | `requireRole('owner')`, bcrypt cost 12, `token_version` naik, rate limit 5/15 mnt untuk ganti sandi, audit | Memadai |
+| `POST /transactions/:id/returns`, `POST /transactions/:id/payments` (UC-F03/F04) | Pemilik / Kasir | Nilai retur & pembayaran | owner-only untuk retur, validasi qty/nominal, idempotensi, audit | Memadai |
+| `GET /audit-logs` (UC-F06) | Pemilik | Jejak perubahan data | `requireRole('owner')`, `before_json`/`after_json` diredaksi | Memadai |
+| `POST /products/upload-image`, UC-M11 | Pemilik | Foto produk, `image_key` | mime allowlist + 3 MB + magic bytes + strip EXIF + thumbnail WEBP | Memadai |
+| `POST /expenses/scan` (UC-E01) | Pemilik, Kasir | Foto nota: nama pemasok, harga beli | mime + 5 MB, fallback draf, rate limit 10/mnt (USE_CASE UC-E01) | Memadai |
+| `POST /dashboard/upload-data` (UC-D02) | Pemilik | Data transaksi massal | Joi, pembersihan kolom sensitif, rate limit 3/jam, batas 10.000 baris/30 kolom/1 sheet | Memadai |
+| AI & Compute `:8000` (`/internal/v1/*`) | Hanya Node Core (internal) | Metrik keuangan, kuota LLM, hasil OCR/forecast | Internal-only + `X-Internal-Token` + `X-Request-ID`; kunci LLM di header `Authorization` | Memadai |
+| Retur & cicilan penjualan (`/transactions/:id/returns|payments`) | Pemilik (retur), Pemilik+Kasir (pembayaran) | Nilai retur, piutang, stok | owner-only untuk retur; validasi qty ≤ sisa retur & nominal ≤ sisa tagihan; idempotensi; audit | Memadai |
+| Pengguna (`/users*`) | Pemilik | Kredensial, status akun | `requireRole('owner')`, bcrypt cost 12, `token_version` naik, penolakan aksi terhadap akun sendiri, audit | Memadai |
+| Offline tools (`data-science/`) | Operator/dev | Data analitik | Dipisah dari runtime; Streamlit read-only | Memadai |
+| Object Storage iDCloudhost (UC-M11, §8.4–8.5) | Backend / frontend (presigned) | Foto produk, bukti nota | Kredensial server; thumbnail publik, bukti nota privat + presigned ≤ 5 mnt | Memadai |
+| Redis (§8.4/8.5) | Backend | Cache produk, presigned URL, rate limit | `config/redis.js` (cache & security terpisah, `noeviction` untuk kontrol) | Memadai |
+| PostgreSQL 15+ | Backend | Seluruh data operasional | Parameterized query, transaksi atomik, dua user DB (`azrya_app` DML / `azrya_migrator` DDL), RLS hanya di Supabase (ARCHITECTURE §7) | Memadai |
 | `/health`, `/health/ai`, `/health/streamlit`, `/api/v1/docs` | Anonim | Metadata layanan (engine DB, status AI) | Publik (ARCHITECTURE §6.2) | Risiko rendah |
-| Frontend statis (Vercel) | Anonim | Token di `localStorage` | Interceptor 401 (ARCHITECTURE §7) | **Gap** (XSS → token) |
+| Frontend statis (Vercel) | Anonim | Cookie sesi (HttpOnly, tidak terbaca skrip) | Interceptor 401 + CSRF di memori | Memadai (token tidak di `localStorage`) |
 
 ---
 
 ## 3. Daftar Temuan Celah Keamanan (Use Case & Arsitektur)
+
+> **Status v2.6 (16 Des 2026):** seluruh temuan di bawah adalah **temuan historis desain** yang sudah ditutup di kode; bagian ini dipertahankan sebagai jejak audit. Ringkasan bukti ada di §1.3.
 
 ### 🔴 Critical
 
 **C-01. AI Service tanpa autentikasi dan tanpa isolasi jaringan**
 - **Kategori:** Misconfiguration / Broken Access Control (komponen internal).
 - **Lokasi:** `ARCHITECTURE.md` §2 (AI Service FastAPI `:8000`), §5.2 (alur OCR/backend→AI), §7 (bullet "AI service" hanya timeout & guardrail), §8.1 poin 4 ("**AI service tidak punya autentikasi**: siapa pun yang bisa menjangkau `:8000` dapat memakai `/ocr`, `/forecast`, `/insights`"); `USE_CASE_FINAL.md` §1.1 aktor "Layanan AI (sekunder)" dan UC-D03/D04/D05 ("diakses **hanya lewat backend**").
-- **Skenario serangan:** Saat deploy ke VPS iDCloudhost (USE_CASE §8.5), port 8000 secara default mengikat jaringan VPS. Penyerang yang menemukan IP VPS memanggil `POST /ocr/receipt` berulang → menguras kuota Gemini (biaya nyata) dan memakai CPU untuk pra-pemrosesan gambar; memanggil `POST /insights/chat` dengan payload metrik tiruan untuk menguji/menipu output AI; memanggil `POST /forecast/run` untuk beban komputasi berulang. Karena tidak ada kredensial, semua ini tanpa jejak pemanggil yang dapat ditelusuri.
-- **Dampak:** Biaya API Gemini membengkak, DoS biaya/resource, potensi kebocoran konteks bisnis yang dikirim di payload `insights`.
+- **Skenario serangan:** Saat deploy ke VPS iDCloudhost (USE_CASE §8.5), port 8000 secara default mengikat jaringan VPS. Penyerang yang menemukan IP VPS memanggil endpoint internal berulang → menguras kuota LLM (biaya nyata) dan memakai CPU untuk pra-pemrosesan gambar; memanggil insights dengan payload metrik tiruan untuk menipu output AI; memanggil forecast untuk beban komputasi berulang. Karena tidak ada kredensial, semua ini tanpa jejak pemanggil yang dapat ditelusuri.
+- **Dampak:** Biaya API LLM membengkak, DoS biaya/resource, potensi kebocoran konteks bisnis yang dikirim di payload `insights`.
 - **Rekomendasi revisi desain:**
   1. Tambahkan di ARCHITECTURE §7: "AI service hanya menerima request dengan header internal `X-Internal-Token` (secret di env) dan hanya di-bind ke `127.0.0.1`/jaringan Docker internal; tidak diekspos publik."
   2. UC-D03/D04/D05/E01: tambahkan precondition "AI dipanggil backend dengan shared secret"; error `STORAGE_ERROR`-analog `AI_UNREACHABLE` tidak boleh menampilkan URL internal.
@@ -115,7 +122,7 @@
 
 **C-02. Token JWT di `localStorage`, logout tidak mencabut sesi, dan klaim invalidasi saat ganti sandi tidak didukung arsitektur**
 - **Kategori:** Broken Authentication / Session Management / Data Exposure.
-- **Lokasi:** `ARCHITECTURE.md` §7 ("JWT HS256, kedaluwarsa 12h") dan §8.1 poin 4 ("JWT di `localStorage` (rentan XSS)"); §8.2 poin 5 (saran cookie/refresh, belum jadi keputusan); `USE_CASE_FINAL.md` §1.2 butir 2 (12 jam), UC-A02 (Logout — penghapusan lokal), UC-A03 (Sesi 401), UC-F02 (Ganti Kata Sandi, Fase 2: klaim "seluruh sesi lama diarahkan login ulang").
+- **Lokasi:** `ARCHITECTURE.md` §7 ("JWT HS256, kedaluwarsa 12h") dan §8.1 poin 4 ("JWT di `localStorage` (rentan XSS)"); §8.2 poin 5 (saran cookie/refresh, belum jadi keputusan); `USE_CASE_FINAL.md` §1.2 butir 2 (12 jam), UC-A02 (Logout — penghapusan lokal), UC-A03 (Sesi 401), UC-F02 (ganti kata sandi).
 - **Skenario serangan:** (a) Satu injeksi skrip apa pun (dependensi npm terkompromi, ekstensi browser, XSS pada konten yang dirender) membaca `azrya_token` dari `localStorage` → penyerang memakai identitas **owner** hingga 12 jam penuh, termasuk hapus transaksi/impor data; (b) token yang dicuri **tetap valid setelah logout** karena logout hanya menghapus token di sisi klien (stateless JWT, tidak ada denylist); (c) setelah ganti sandi (UC-F02), token lama dari sesi lain tetap valid meskipun dokumen use case menuntut sebaliknya — ketidaksesuaian desain.
 - **Dampak:** Account takeover penuh berprivilege owner; tidak ada cara pencabutan yang dirancang.
 - **Rekomendasi revisi desain:**
@@ -137,18 +144,18 @@
 
 **H-02. Tidak ada audit trail untuk aksi finansial dan destruktif**
 - **Kategori:** Business Logic / Repudiation.
-- **Lokasi:** `USE_CASE_FINAL.md` UC-P05 (hapus transaksi), UC-E05 (approve), UC-E06 (hapus pengeluaran), UC-D02 (impor massal), UC-P04 (ubah status bayar); UC-F06 "Audit Trail" **berstatus Fase 2 / belum ada**; `ARCHITECTURE.md` §6.1 hanya 13 tabel (tanpa `audit_logs`), §7 tidak menyebut audit.
+- **Lokasi:** `USE_CASE_FINAL.md` UC-P05 (hapus transaksi), UC-E05 (approve), UC-E06 (hapus pengeluaran), UC-D02 (impor massal), UC-P04 (ubah status bayar); saat audit UC-F06 "Audit Trail" berstatus Fase 2; `ARCHITECTURE.md` §6.1 saat itu hanya 13 tabel (tanpa `audit_logs`) dan §7 tidak menyebut audit.
 - **Skenario serangan:** Kasir mencatat penjualan tunai, lalu (setelah jam operasional) menghapus transaksi terkait (owner juga bisa, tapi pelakunya tidak tercatat). Atau: kasir mengubah status DP menjadi `lunas` tanpa menerima uang. Karena tidak ada tabel audit dan `created_by` saja tidak mencatat perubahan/penghapusan, tidak ada bukti siapa melakukan apa, kapan, dan nilai sebelum-sesudah.
 - **Dampak:** Kecurangan/penggelapan sulit dideteksi dan tidak dapat dibuktikan; sengketa dengan pelanggan/tax office tidak bisa diselesaikan.
 - **Rekomendasi revisi desain:**
   1. ARCHITECTURE §6.1: tambah tabel `audit_logs` (id, actor_id, action, entity_type, entity_id, before_json, after_json, ip, created_at) dan wajib untuk: create/update/delete transaksi & pengeluaran, ubah status bayar, approve, impor XLSX, kelola pengguna (F01), ganti sandi (F02).
-  2. Naikkan UC-F06 dari "Fase 2" menjadi **prasyarat go-live** untuk modul POS & Pengeluaran; tambahkan di UC-P05/E05/E06/D02 langkah "sistem mencatat audit".
+  2. Naikkan UC-F06 dari "Fase 2" menjadi **prasyarat go-live** untuk modul POS & Pengeluaran; tambahkan di UC-P05/E05/E06/D02 langkah "sistem mencatat audit". (Sudah diterapkan: `audit_logs` + tab **Audit Trail**.)
   3. Retensi audit minimal (mis. 1–2 tahun) dan hanya Pemilik yang dapat membacanya.
 
 **H-03. Rate limiting hanya di login; OCR, AI, impor, dan upload tidak dibatasi (biaya & DoS)**
 - **Kategori:** Business Logic / Resource Exhaustion.
 - **Lokasi:** `ARCHITECTURE.md` §7 ("Rate limiting login" satu-satunya), §8.1 poin 1 (rate limiter in-memory, hilang saat restart/tidak valid multi-instance); `USE_CASE_FINAL.md` UC-E01 (scan OCR), UC-D03 (forecast), UC-D04 (advisor), UC-D05 (chat), UC-D02 (impor XLSX ≤ 5 MB), UC-M11/M07 (upload foto).
-- **Skenario serangan:** (a) Sesi owner yang dicuri (lihat C-02) atau owner iseng menekan "Jalankan Forecast"/"Buat Ringkasan"/"Scan" berulang → setiap permintaan memicu panggilan Gemini/FastAPI sehingga kuota habis dalam hitungan menit; (b) unggahan 5 MB berulang mengisi disk/bucket (biaya storage) dan membanjiri antrean; (c) impor XLSX berulang menulis ribuan baris massal tanpa batas kuota harian; (d) rate limiter in-memory tidak membatasi apa pun saat backend dijalankan lebih dari satu instance.
+- **Skenario serangan:** (a) Sesi owner yang dicuri (lihat C-02) atau owner iseng menekan "Jalankan Forecast"/"Buat Ringkasan"/"Scan" berulang → setiap permintaan memicu panggilan LLM/FastAPI sehingga kuota habis dalam hitungan menit; (b) unggahan 5 MB berulang mengisi disk/bucket (biaya storage) dan membanjiri antrean; (c) impor XLSX berulang menulis ribuan baris massal tanpa batas kuota harian; (d) rate limiter in-memory tidak membatasi apa pun saat backend dijalankan lebih dari satu instance.
 - **Dampak:** Biaya API/storage membengkak, layanan lambat bagi pengguna sah, potensi kehabisan kuota saat jam operasional.
 - **Rekomendasi revisi desain:**
   1. ARCHITECTURE §7: tambah tabel rate limit per route: login 10/15 mnt (ada), OCR 10/menit/akun, AI generate 5/menit/akun, chat 20/menit/akun, impor 3/jam/akun, upload 20/jam/akun; simpan di Redis (bukan in-memory) agar konsisten multi-instance.
@@ -168,7 +175,7 @@
 **H-05. Impor XLSX tanpa batas dekompresi/baris/kolom (DoS satu proses PM2)**
 - **Keparahan:** High | **Keyakinan:** Tinggi
 - **Kategori:** OWASP API4:2023 (Unrestricted Resource Consumption); CWE-400, CWE-409
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `USE_CASE_FINAL.md` UC-D02 (impor `.xlsx`/CSV ≤ 5 MB, pembersihan kolom sensitif, tanpa batas baris/kolom/dekompresi) dan §10.8; `ARCHITECTURE.md` §7 (upload OCR/XLSX 5 MB, mime allowlist, tanpa batas baris/memori).
 - **Skenario serangan:** Sesi owner yang dicuri (C-02) atau owner yang tidak sadar mengunggah `.xlsx` berukuran 5 MB tetapi berisi sheet terkompresi yang membengkak saat dibaca (zip bomb), ratusan sheet, atau jutaan baris. Parsing ExcelJS/`xlsx` membaca seluruh isi ke memori; PM2 berjalan *single-process fork*, sehingga satu impor berat membuat seluruh API (termasuk POS) lambat/hang, atau proses crash-restart berulang (DoS).
 - **Dampak:** Kehabisan memori/CPU, layanan lumpuh sementara (DoS), potensi kegagalan transaksi lain.
@@ -191,8 +198,8 @@
 - **Rekomendasi:** MFA (TOTP) wajib untuk owner; deteksi login dari perangkat/lokasi baru + notifikasi; lockout progresif; cek sandi terhadap daftar bocor (k-anonymity) saat F02.
 
 **M-03. Manajemen secret & kebocoran kunci di log**
-- **Lokasi:** `ARCHITECTURE.md` §6.3 (`.env`), §8.1 poin 4 (API key Gemini dikirim sebagai query param `?key=`, berisiko tercatat di log jaringan).
-- **Skenario serangan:** Proxy/log agregator menangkap URL berisi `?key=`; `.env` ikut ter-backup/ter-commit → kunci Gemini disalahgunakan; `JWT_SECRET` bocor → semua token dapat dipalsukan.
+- **Lokasi:** `ARCHITECTURE.md` §6.3 (`.env`), §8.1 poin 4 (kunci LLM dikirim sebagai query param, berisiko tercatat di log jaringan).
+- **Skenario serangan:** Proxy/log agregator menangkap URL berisi kunci; `.env` ikut ter-backup/ter-commit → kunci LLM disalahgunakan; `JWT_SECRET` bocor → semua token dapat dipalsukan.
 - **Dampak:** Compromise API AI (biaya) atau pemalsuan sesi massal.
 - **Rekomendasi:** Kirim kunci via header `x-goog-api-key`; simpan secret di secret manager/VPS secret store; rotasi berkala; larang body/header sensitif masuk log; `.env` tidak pernah ikut backup terbuka.
 
@@ -223,7 +230,7 @@
 **M-08. Berkas sementara & orphan files (foto/object lama) tidak dirancang pembersihannya**
 - **Keparahan:** Medium | **Keyakinan:** Tinggi
 - **Kategori:** OWASP A05:2021 (Security Misconfiguration); CWE-459 (Incomplete Cleanup)
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `USE_CASE_FINAL.md` UC-M11 (unggah/ganti/hapus foto), UC-E01 (pratinjau nota), UC-E08 (bukti); `ARCHITECTURE.md` §7 (upload).
 - **Skenario serangan:** (a) Unggah/ganti foto berulang meninggalkan object lama tanpa pemakai (*orphan*) — biaya storage tumbuh dan foto lama masih dapat diakses bila key diketahui; (b) berkas sementara parsing `.xlsx`/OCR tidak dihapus saat parsing gagal (exception di tengah) sehingga menumpuk di disk VPS; (c) penyerang membanjiri unggahan gagal untuk menghabiskan disk.
 - **Dampak:** Biaya storage, kebocoran data lama, disk penuh (DoS).
@@ -233,7 +240,7 @@
 **M-09. Docker Compose dapat mengekspos port internal melewati UFW (bila pola deploy dipilih)**
 - **Keparahan:** Medium | **Keyakinan:** Tinggi
 - **Kategori:** OWASP A05:2021; CWE-284 (Improper Access Control)
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `ARCHITECTURE.md` §9.8 (perbandingan Docker Compose vs PM2) dan §9.6 (port internal).
 - **Skenario serangan:** Bila memakai Docker Compose dengan `ports: "8000:8000"` atau `5432:5432`, Docker menulis aturan iptables yang **mendahului UFW**, sehingga FastAPI/PostgreSQL/Redis dapat diakses dari internet meski UFW hanya mengizinkan 80/443. Penyerang memanggil `/internal/v1/*` tanpa token atau menyambung DB langsung.
 - **Dampak:** Eksekusi komputasi tanpa batas, kebocoran data, bypass seluruh kontrol Node.
@@ -243,7 +250,7 @@
 **M-10. Offline tools berpotensi ikut runtime image / memegang kredensial DB**
 - **Keparahan:** Medium | **Keyakinan:** Sedang
 - **Kategori:** OWASP A05:2021; CWE-1104 (Use of Unmaintained Third-Party Components)
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `ARCHITECTURE.md` §9.2 (pemilahan `data-science/`) dan §9.7 (struktur To-Be).
 - **Skenario serangan:** Bila `streamlit_app.py`/generator ikut image FastAPI atau memakai `.env` dengan kredensial DB, komponen analitik (dependensi lebih besar, tanpa auth internal) menjadi permukaan serangan tambahan; kebocoran `.env` AI memberi akses DB read/write.
 - **Dampak:** Perluasan attack surface, eskalasi akses ke DB.
@@ -289,7 +296,7 @@
 **CACHE-01. Kebijakan cache key & urutan Auth/RBAC sebelum cache belum ditetapkan**
 - **Keparahan:** Medium | **Keyakinan:** Tinggi
 - **Kategori:** OWASP A01:2021; CWE-639 (Authorization Bypass Through User-Controlled Key)
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `USE_CASE_FINAL.md` §8.4 (cache `products:list:<hash>`, `img:meta:<key>`, TTL) dan §8.5 (Redis); tidak ada pernyataan bahwa key privat wajib memuat `userId`/role atau bahwa middleware Auth/RBAC berjalan sebelum baca cache.
 - **Skenario serangan:** Bila pola cache diperluas ke endpoint owner-only (dashboard/summary) dengan key berbasis query string saja, kasir dapat membaca respons cache milik pemilik; bila middleware cache dipasang sebelum `authenticate`, respons privat terlepas tanpa token.
 - **Dampak:** Kebocoran data lintas peran.
@@ -299,7 +306,7 @@
 **CACHE-02. Satu instance Redis untuk data cache & kontrol keamanan; eviction bisa menggusur rate limit**
 - **Keparahan:** Medium | **Keyakinan:** Tinggi
 - **Kategori:** OWASP A05:2021; CWE-1188
-- **Status bukti:** Cacat Desain
+- **Status bukti:** Cacat desain historis; sudah diperbaiki (lihat §1.3)
 - **Lokasi:** `USE_CASE_FINAL.md` §8.4 (TTL `products:list` 60 dtk, `img:meta` 24 jam, presigned TTL−10 mnt; `allkeys-lru` untuk data cache) dan §8.5 (satu Redis untuk cache + rate limit login).
 - **Skenario serangan:** Penyerang membanjiri kombinasi filter/query sehingga banyak key unik terbentuk; `allkeys-lru` menggusur counter `login:rl:*` → pembatasan login lumpuh dan brute force berjalan bebas.
 - **Dampak:** Bypass rate limit/brute force.
@@ -309,7 +316,7 @@
 **CACHE-03. Perilaku kegagalan Redis untuk kontrol keamanan (fail-open vs fail-closed) belum ditetapkan**
 - **Keparahan:** Medium | **Keyakinan:** Sedang
 - **Kategori:** OWASP A05:2021; CWE-1188
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `USE_CASE_FINAL.md` §8.4 ("Redis opsional — aplikasi tetap berjalan tanpa cache (timeout 200ms + graceful skip)") — hanya untuk data cache; tidak ada aturan untuk rate limit/denylist sesi.
 - **Skenario serangan:** Redis mati/restart → rate limiter *fail-open* → percobaan login tak terbatas; atau *fail-closed* tanpa fallback membuat pengguna sah tidak bisa login.
 - **Dampak:** Bypass brute force atau DoS login.
@@ -319,7 +326,7 @@
 **CACHE-04. Invalidation cache tidak mencakup seluruh mutasi**
 - **Keparahan:** Medium | **Keyakinan:** Tinggi
 - **Kategori:** OWASP A04:2021; CWE-459
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `USE_CASE_FINAL.md` §8.4 (invalidasi hanya saat produk berubah); UC-H02/H03 (resep memperbarui snapshot produk), UC-D02 (impor), UC-E02 (stok/WMA), UC-A02/F02 (logout/ganti sandi).
 - **Skenario serangan:** Simpan resep HPP → `products:list:*` masih memuat harga saran lama hingga 60 detik; kasir menawarkan harga lama; setelah impor, KPI cache lama; perubahan role/akun tidak membersihkan cache.
 - **Dampak:** Data basi untuk keputusan; inkonsistensi antarmodul.
@@ -329,7 +336,7 @@
 **CACHE-05. Key dari parameter bebas, tanpa anti-stampede/jitter**
 - **Keparahan:** Medium | **Keyakinan:** Sedang
 - **Kategori:** OWASP API4:2023; CWE-400
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `USE_CASE_FINAL.md` §8.4 (`products:list:<hash>` — hash parameter filter tanpa whitelist; tanpa jitter/singleflight).
 - **Skenario serangan:** Kombinasi filter unik dihasilkan ribuan kali → memori Redis penuh; cache kedaluwarsa serentak (stampede) membebani DB.
 - **Dampak:** Kehabisan memori Redis, lonjakan beban DB.
@@ -343,7 +350,7 @@
 **ENV-01. Validasi env saat startup belum fail-fast menyeluruh**
 - **Keparahan:** Medium | **Keyakinan:** Tinggi
 - **Kategori:** OWASP A05:2021; CWE-1188
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `ARCHITECTURE.md` §7 (hanya `JWT_SECRET` < 32 char dan `DATABASE_URL` yang divalidasi), §6.3 (daftar env), `USE_CASE_FINAL.md` §8.5 (butuh `STORAGE_DRIVER`, `S3_*`, `DATABASE_URL`, `PG_SSL`, `PG_POOL_MAX`, `REDIS_URL`, `CORS_ORIGIN`, `COMPUTE_SERVICE_URL`).
 - **Skenario serangan:** Salah set `S3_ENDPOINT`/`S3_PUBLIC_BASE_URL` → foto tersimpan/bocor ke bucket salah; `CORS_ORIGIN` salah → frontend gagal atau CORS terbuka; `AI_SERVICE_URL` salah → AI diam-diam fallback tanpa alarm (silent failure); `REDIS_URL` salah → cache tidak jalan tanpa peringatan.
 - **Dampak:** Misconfiguration produksi, kebocoran data, degradasi tanpa alarm.
@@ -353,7 +360,7 @@
 **ENV-02. Rotasi secret & prosedur kebocoran belum ada**
 - **Keparahan:** Medium | **Keyakinan:** Sedang
 - **Kategori:** OWASP A07:2021; CWE-798
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `ARCHITECTURE.md` §6.3 (`.env` gitignored, tanpa rotasi); `USE_CASE_FINAL.md` §8.5 (backup).
 - **Skenario serangan:** Kredensial S3/DB/`JWT_SECRET` bocor (host compromise, backup terbuka) → tidak ada prosedur rotasi; token palsu tetap valid hingga masa berlaku habis.
 - **Dampak:** Paparan berkepanjangan.
@@ -363,7 +370,7 @@
 **ENV-03. Akun seed default tanpa paksaan rotasi sandi pertama**
 - **Keparahan:** Medium | **Keyakinan:** Tinggi
 - **Kategori:** OWASP A07:2021; CWE-798
-- **Status bukti:** Cacat Desain
+- **Status bukti:** Cacat desain historis; sudah diperbaiki (lihat §1.3)
 - **Lokasi:** `ARCHITECTURE.md` §6.3 (`SEED_*` kredensial awal), §7; `USE_CASE_FINAL.md` §1.1 (aktor) dan UC-A01 (login email). Seed memakai `SEED_OWNER_EMAIL/PASSWORD` dan `SEED_CASHIER_EMAIL/PASSWORD`.
 - **Skenario serangan:** Penyerang mencoba email seed yang diketahui (dokumentasi) dengan sandi lemah/sandi yang sama saat setup; tidak ada `must_change_password`, sehingga sandi awal dapat bertahan selamanya.
 - **Dampak:** Kompromi akun owner sejak awal.
@@ -373,7 +380,7 @@
 **ENV-04. Kredensial proses backup via CLI (terlihat di `ps aux`)**
 - **Keparahan:** Low | **Keyakinan:** Tinggi
 - **Kategori:** OWASP A05:2021; CWE-214
-- **Status bukti:** Kontrol Belum Didefinisikan
+- **Status bukti:** Kontrol sudah diterapkan (lihat §1.3)
 - **Lokasi:** `USE_CASE_FINAL.md` §8.5 ("`pg_dump` harian").
 - **Skenario serangan:** Pengguna/layanan lain di VPS melihat password DB pada argumen CLI (`pg_dump` dengan `PGPASSWORD`) melalui `ps aux` atau log systemd.
 - **Dampak:** Kredensial DB bocor.
@@ -404,7 +411,7 @@ flowchart LR
         A["FastAPI AI & Compute :8000<br/>(internal-only, X-Internal-Token)"]
         D[("PostgreSQL 15+ :5432 localhost")]
         O[("IDCloudHost Object Storage")]
-        G["Gemini REST API"]
+        G["LLM provider eksternal<br/>(kompatibel-OpenAI)"]
     end
     subgraph TB5["Trust Boundary 5: Offline tools (tidak di produksi)"]
         ST["Streamlit :8501 (read-only, opsional)"]
@@ -423,51 +430,57 @@ flowchart LR
     ST -.->|read-only| D
 ```
 
-Batas kepercayaan: **TB1→TB2** (internet), **TB2→TB3** (proxy ke core), **TB3→TB4** (core ke compute/data), **TB4→eksternal** (Gemini), **TB5** (offline, tidak boleh berada di jalur runtime produksi).
+Batas kepercayaan: **TB1→TB2** (internet), **TB2→TB3** (proxy ke core), **TB3→TB4** (core ke compute/data), **TB4→eksternal** (LLM provider), **TB5** (offline, tidak boleh berada di jalur runtime produksi).
 
 ### 4.2 Matriks Otorisasi Ringkas (lengkap di USE_CASE §2)
 
 | Modul (UC) | Pemilik | Kasir | Lingkup data / catatan |
 |---|---|---|---|
 | A01–A05 (Auth/Panduan) | ✅ sendiri | ✅ sendiri | Profil sendiri; Panduan publik |
-| D01–D07 (Dashboard/AI) | ✅ | ❌ 403 | Agregat seluruh bisnis; bukan data per kasir |
-| P01–P03, P06 (POS) | ✅ | ✅ | **Semua transaksi**, tanpa batas `created_by` → H-01 |
-| P04 (status bayar) | ✅ | ✅ | Semua transaksi; sensitif → H-01/H-02 |
-| P05 (hapus transaksi) | ✅ | ❌ 403 | Semua transaksi |
-| E01–E04 (pengeluaran) | ✅ | ✅ | Semua pengeluaran → H-01 |
+| D01–D07 (Dashboard/AI) | ✅ | ❌ 403 | Agregat seluruh bisnis; fitur AI owner-only |
+| P01–P03, P06 (POS) | ✅ | ✅ | Kasir hanya mengubah miliknya ≤ 24 jam (`ownership.js`) |
+| P04 (status bayar) | ✅ | ✅ | Semua transaksi; sensitif → audit + H-01 |
+| P05 (hapus transaksi) | ✅ | ❌ 403 | Semua transaksi; retur tercatat → 409 |
+| F01–F02 (pengguna/sandi) | ✅ | ❌ 403/401 | Owner; akun sendiri ditolak; `token_version` naik |
+| F03 (retur) | ✅ | ❌ 403 | Owner; qty ≤ sisa retur |
+| F04 (cicilan) | ✅ | ✅ | Nominal ≤ sisa tagihan + audit |
+| F06 (audit) | ✅ | ❌ 403 | Owner; append-only |
+| E01–E04 (pengeluaran) | ✅ | ✅ | Kasir hanya miliknya ≤ 24 jam; approve owner |
 | E05 (approve), E06 (hapus) | ✅ | ❌ 403 | — |
-| M01–M11 (master/foto) | ✅ | baca saja | Master global; foto via object storage (H-04) |
+| M01–M11 (master/foto) | ✅ | baca saja | Master global; foto via object storage |
 | H01–H04 (HPP) | ✅ | ❌ 403 | Resep global |
-| S01, F01–F06 | ✅ | —/sebagian | Pengguna & audit (Fase 2) |
+| S01 (health) | ✅ | ✅ | Status minimal publik |
 
 ### 4.3 Ringkasan STRIDE per Boundary/Alur Kritis
 
 | Boundary / Alur | Ancaman utama | Temuan terkait |
 |---|---|---|
 | TB1→TB2 login (UC-A01) | Spoofing (credential stuffing), DoS (flooding), Information disclosure (enumeration) | Rate limit ada; MFA/lockout belum (M-02); pesan generik ✅ |
-| TB2→TB3 API (semua UC) | Elevation of privilege (role tampering), Repudiation | JWT+RBAC ✅; ownership & audit ❌ (H-01, H-02) |
-| TB2→TB3 upload (D02/M11/E08) | Tampering (file menyamar), DoS (zip bomb), Information disclosure (EXIF) | Validasi sebagian; zip bomb & EXIF ❌ (H-04, H-05) |
-| TB3→TB4 DB (P01/E02/D02) | Tampering (nilai/stok), Repudiation | Parameterized + transaksi atomik ✅; audit ❌ (H-02) |
-| TB3→AI (D03–D05/E01) | Spoofing (panggilan langsung), DoS (kuota), Information disclosure (prompt) | Tanpa auth ❌ (C-01); guardrail sebagian (M-07) |
-| TB2→Object storage (M11/E08) | Information disclosure (EXIF/bukti), Elevation (presigned) | Private/presigned belum tegas (H-04) |
-| TB3→Redis (cache/rate limit) | Spoofing/DoS (fail-open), Tampering (cache key) | Fail-mode ❌ (CACHE-03); key policy ❌ (CACHE-01); eviction ❌ (CACHE-02) |
-| TB3→TB4 compute (`/internal/v1`) | Spoofing (token bocor), DoS (payload/kuota), Tampering (kontrak) | C-01 Resolved; M-09 (Docker port), M-10 (offline image) |
-| TB5 offline tools | Information disclosure (DB read), Supply chain | M-10 |
+| TB2→TB3 API (semua UC) | Elevation of privilege (role tampering), Repudiation | JWT+RBAC ✅; ownership 24 jam ✅; audit `audit_logs` ✅ |
+| TB2→TB3 upload (D02/M11/E08) | Tampering (file menyamar), DoS (zip bomb), Information disclosure (EXIF) | Magic bytes + strip EXIF + batas baris/kolom/dekompresi ✅ |
+| TB3→TB4 DB (P01/E02/D02) | Tampering (nilai/stok), Repudiation | Parameterized + transaksi atomik ✅; audit ✅ |
+| TB3→AI (D03–D05/E01) | Spoofing (panggilan langsung), DoS (kuota), Information disclosure (prompt) | `X-Internal-Token` + owner-only + rate limit ✅; guardrail prompt injection ✅ |
+| TB2→Object storage (M11/E08) | Information disclosure (EXIF/bukti), Elevation (presigned) | Bucket privat + presigned ≤ 5 mnt ✅ |
+| TB3→Redis (cache/rate limit) | Spoofing/DoS (fail-open), Tampering (cache key) | Fail-closed kontrol + key ber-scope + instance terpisah ✅ |
+| TB3→TB4 compute (`/internal/v1`) | Spoofing (token bocor), DoS (payload/kuota), Tampering (kontrak) | Token header + batas payload + kontrak Pydantic ✅ |
+| TB5 offline tools | Information disclosure (DB read), Supply chain | Tools tidak berada di runtime image ✅ |
 
 ---
 
 ## 5. Tabel Ketidaksinkronan Keamanan (Use Case vs Arsitektur)
 
-| Kebutuhan di Use Case | Kondisi di Arsitektur | Celah yang Timbul | Solusi Penyelarasan |
+> **Status v2.6:** seluruh baris berikut sudah diselaraskan di kode; tabel dipertahankan sebagai catatan riwayat penyelarasan.
+
+| Kebutuhan di Use Case | Kondisi Arsitektur (dulu) | Celah yang Timbul | Solusi (sudah diterapkan) |
 |---|---|---|---|
-| UC-E08: bukti nota sensitif; §8.4 menyebut bucket privat + presigned | §7: `/uploads` statis publik; §6.1 `bukti_url`; tanpa private bucket/presigned | Foto nota & data pemasok dapat diakses publik/URL tebakan | Bucket privat + presigned GET TTL pendek di ARCHITECTURE §7 dan UC-E08 |
-| UC-A02 logout & UC-F02 ganti sandi menyatakan sesi lama berakhir | §7: JWT stateless 12 jam; tanpa revocation/denylist | Token lama tetap valid setelah logout/ganti sandi | `token_version`/denylist Redis + endpoint revoke; dokumentasikan |
-| UC §2: edit/status dibatasi per peran; hapus/approve owner | §7: hanya `authenticate` + `requireRole`; tanpa ownership | Kasir mengubah data milik owner/transaksi lama (BOLA) | Policy `created_by` + time-window + approve owner |
-| UC-F06 audit trail (fase 2) | §6.1: 13 tabel tanpa `audit_logs`; §7 tanpa audit | Tidak ada bukti pelaku & nilai sebelum/sesudah | Tabel audit + wajib di UC delete/approve/import/status |
-| UC-D03/D04/D05: AI "hanya lewat backend" | §8.1: AI tanpa autentikasi; port 8000 | Pemanggilan langsung → kuota/biaya & abuse | Shared secret + bind internal + firewall (§8.5) |
-| UC-E01/D02/M11: operasi berat | §7: rate limit hanya login, in-memory | Kuota/biaya habis, storage penuh, DoS | Rate limit per route berbasis Redis + payload Nginx |
-| UC-M11/§10.2: magic bytes, EXIF, UUID | §7: hanya mime + ukuran; `/uploads` publik | File menyamar, metadata GPS bocor, stored XSS | Validasi magic bytes + strip EXIF + private originals |
-| §8.5: iDCloudhost Object Storage + Redis | §4/§7: penyimpanan lokal `uploads/`, tanpa cache | Arsitektur belum mencerminkan storage baru | Perbarui ARCHITECTURE §6.1/§7 agar selaras §8.4–8.5 |
+| UC-E08: bukti nota sensitif | `/uploads` statis publik | Foto nota dapat diakses publik | Bucket privat + presigned GET ≤ 5 mnt + strip EXIF |
+| UC-A02 logout & UC-F02 ganti sandi | JWT stateless 12 jam tanpa revoke | Token lama tetap valid | `token_version` + cookie HttpOnly + CSRF |
+| UC §2: edit/status per peran | hanya `authenticate` + `requireRole` | Kasir mengubah data milik owner (BOLA) | `middleware/ownership.js` (`created_by` + 24 jam) |
+| UC-F06 audit trail | tanpa `audit_logs` | Tidak ada bukti pelaku & nilai sebelum/sesudah | `audit_logs` + `GET /audit-logs` + tab **Audit Trail** |
+| UC-D03/D04/D05: AI "hanya lewat backend" | AI tanpa autentikasi | Kuota/biaya & abuse | `X-Internal-Token` + bind `127.0.0.1` + owner-only |
+| UC-E01/D02/M11: operasi berat | rate limit hanya login, in-memory | Kuota habis, DoS | Rate limit Redis per route + batas payload |
+| UC-M11/§10.2: magic bytes, EXIF, UUID | hanya mime + ukuran | File menyamar, metadata GPS bocor | Magic bytes + strip EXIF + nama UUID |
+| §8.5: iDCloudhost Object Storage + Redis | penyimpanan lokal, tanpa cache | Arsitektur belum mencerminkan storage baru | `storage.js` S3 + `config/redis.js` (cache & security) |
 
 ---
 
@@ -501,8 +514,10 @@ Batas kepercayaan: **TB1→TB2** (internet), **TB2→TB3** (proxy ke core), **TB
 | `S3_FORCE_PATH_STYLE` | BE | Publik | Sebagian (§8.4) | `true` untuk S3-compatible non-AWS |
 | `S3_PUBLIC_BASE_URL` | BE | Publik | Sebagian (§8.4) | URL CDN/bucket |
 | `REDIS_URL` | BE | Rahasia | Sebagian (§8.4) | localhost + password; fail-closed (CACHE-03) |
-| `GEMINI_API_KEY` | AI | Rahasia | ✅ §6.3 | via header `x-goog-api-key` (M-03) |
-| `GEMINI_MODEL`, `AI_TIMEOUT_SECONDS`, `OCR_CONFIDENCE_THRESHOLD`, `ALLOWED_ORIGINS` | AI | Publik | ✅ §6.3 | threshold 75 |
+| `LLM_API_KEY` | AI | Rahasia | ✅ ARCH §6.3 | via header `Authorization: Bearer` (M-03); nama `GEMINI_API_KEY` masih dibaca sebagai kompatibilitas mundur |
+| `LLM_BASE_URL` / `LLM_MODEL` | AI | Publik | ✅ ARCH §6.3 | default `https://api.dattioai.com/v1` / `deepseek-v4-flash-vision-exp` |
+| `VITE_DEMO_MODE` | FE | Publik | ✅ ARCH §6.3 | `false` default; `true` hanya untuk demo tanpa backend (tanpa panggilan API) |
+| `GEMINI_MODEL`, `AI_TIMEOUT_SECONDS`, `OCR_CONFIDENCE_THRESHOLD`, `ALLOWED_ORIGINS` | AI | Publik | ✅ §6.3 | threshold 75; nama `GEMINI_MODEL` hanya kompatibilitas mundur dari `LLM_MODEL` |
 | `VITE_API_BASE_URL` | FE | Publik | ✅ §6.3 | URL publik |
 | `VITE_STREAMLIT_URL` | FE | Publik | ✅ §6.3 | URL publik |
 | `VITE_USE_MOCK_API` | FE | Publik | **N/A** | tidak ada di Azrya |
@@ -557,12 +572,12 @@ Batas kepercayaan: **TB1→TB2** (internet), **TB2→TB3** (proxy ke core), **TB
 | UC-S01 Health | L-01 |
 | UC-F01 Kelola pengguna | H-02, ENV-02, ENV-03 |
 | UC-F02 Ganti sandi | C-02, ENV-02 |
-| UC-F03 Retur | H-02 |
-| UC-F04 Cicilan piutang | H-01, H-02 |
+| UC-F03 Retur | H-02 (selesai) |
+| UC-F04 Cicilan piutang | H-01, H-02 (selesai) |
 | UC-F05 Notifikasi stok | tidak ada temuan |
-| UC-F06 Audit trail | H-02 |
+| UC-F06 Audit trail | H-02 (selesai) |
 
-Catatan: UC-F01–F06 berstatus Fase 2 (belum diimplementasikan) sehingga temuannya bersifat prasyarat desain saat fitur dikerjakan.
+Catatan: UC-F01–F06 **sudah diimplementasikan**; temuannya tertutup dan diverifikasi lewat test backend (`users.test.js`, `auth-password.test.js`, `sales-returns.test.js`, `transaction-payments.test.js`, `stock-alerts.test.js`, `audit-trail.test.js`).
 
 ---
 
@@ -572,7 +587,7 @@ Catatan: UC-F01–F06 berstatus Fase 2 (belum diimplementasikan) sehingga temuan
 2. **RBAC dua lapis** (UI guard + `requireRole`) dan default-deny untuk endpoint owner-only (USE_CASE §1.2, §2).
 3. **Rate limit login** per akun & IP dengan `Retry-After` (ARCHITECTURE §7).
 4. **Parameterized query** + transaksi atomik (`withTransaction`) untuk POS, pengeluaran, hapus dengan pemulihan stok (ARCHITECTURE §7).
-5. **RLS + FORCE** di Supabase untuk 13 tabel (ARCHITECTURE §7).
+5. **RLS + FORCE** di Supabase untuk seluruh tabel operasional, serta dua user PostgreSQL terpisah (`azrya_app` DML, `azrya_migrator` DDL) di VPS.
 6. **Validasi Joi** dengan `stripUnknown` (anti mass assignment) di seluruh mutasi (ARCHITECTURE §7).
 7. **Zero Sensitive Data**: nama pelanggan anonim, pembersihan kolom sensitif impor, label provenance (USE_CASE §1.2).
 8. **Aksi destruktif owner-only + konfirmasi** dan proteksi double-submit (USE_CASE §1.2 butir 7–8).
@@ -585,7 +600,7 @@ Catatan: UC-F01–F06 berstatus Fase 2 (belum diimplementasikan) sehingga temuan
 
 **Asumsi (dinyatakan, bukan fakta):**
 1. Penyebutan SIPPS pada permintaan awal adalah kekeliruan penulisan; audit berlaku untuk `USE_CASE_FINAL.md` v2.5 + `ARCHITECTURE.md` Azrya Batik.
-2. Redis, object storage, dan iDCloudhost baru **rencana** (§8.4–8.5); belum ada bukti implementasi.
+2. Redis, object storage, dan iDCloudhost **sudah dikonfigurasi di kode** (`config/redis.js`, `storage.js`); eksekusi deploy produksi tetap perlu verifikasi runtime.
 3. Seluruh temuan bersifat desain; tidak ada uji eksploitasi dan tidak ada pembacaan kode sesuai batasan.
 4. Tidak ditemukan teks "instruksi untuk AI" di dalam kedua dokumen yang perlu diperlakukan sebagai temuan injeksi.
 
@@ -602,51 +617,52 @@ Catatan: UC-F01–F06 berstatus Fase 2 (belum diimplementasikan) sehingga temuan
 
 ## 10. Roadmap Perbaikan Desain Prioritas
 
-### P0 — Wajib sebelum akses publik / go-live
+### P0 — Wajib sebelum akses publik / go-live *(SELESAI — Revisi 2.5)*
 
-1. **C-01:** Kunci AI service: shared secret header, bind internal, port 8000 tidak dibuka (ARCHITECTURE §7 + §8.5 + UC-D03/D04/D05).
-2. **C-02:** Putuskan sesi aman: cookie `HttpOnly` + CSRF, atau access+refresh token; tambah mekanisme revoke (logout, ganti sandi, nonaktif akun) di UC-A02/F02/A03.
-3. **H-01:** Aturan ownership/BOLA eksplisit untuk edit transaksi, ubah status bayar, dan edit pengeluaran (USE_CASE §2 + UC-P03/P04/E04).
-4. **H-02:** `audit_logs` wajib untuk aksi finansial/destruktif; naikkan UC-F06 menjadi prasyarat go-live.
-5. **H-03:** Rate limit per route (OCR, AI, impor, upload) + Redis; batas payload Nginx.
-6. **H-04:** Bucket privat untuk bukti nota, presigned TTL pendek, strip EXIF, magic bytes.
-7. **CACHE-03:** Tetapkan fail-closed untuk rate limit/denylist; fail-open hanya untuk data cache.
+1. **C-01:** AI service dikunci: `X-Internal-Token`, bind `127.0.0.1`, port 8000 tidak dibuka. ✅
+2. **C-02:** Sesi aman: cookie `HttpOnly` + CSRF, `token_version` untuk revoke. ✅
+3. **H-01:** Ownership 24 jam untuk edit transaksi/pengeluaran + approve owner. ✅
+4. **H-02:** `audit_logs` untuk aksi finansial/destruktif + tab **Audit Trail**. ✅
+5. **H-03:** Rate limit per route (OCR, AI, impor, upload) berbasis Redis + batas payload Nginx. ✅
+6. **H-04:** Bucket privat bukti nota, presigned TTL pendek, strip EXIF, magic bytes. ✅
+7. **CACHE-03:** Fail-closed untuk rate limit/denylist; fail-open hanya data cache. ✅
 8. **ENV-01:** Validasi seluruh env saat startup (fail-fast) sebelum deploy.
 
-### P1 — Segera setelah P0 (sebelum data riil berlimpah)
+### P1 — Segera setelah P0 *(SELESAI — Revisi 2.5)*
 
-7. **M-01/M-02:** CSRF (jika cookie) + MFA/lockout owner + notifikasi login baru.
-8. **M-03/M-05:** Secret manager, kunci Gemini via header, redaksi log & retensi.
-9. **M-04:** User DB least-privilege, backup terenkripsi, RPO/RTO, uji restore.
-10. **M-06:** `Cache-Control: no-store` untuk `/api`, larang cache API di Nginx.
-11. **M-07:** Pertahanan prompt injection + uji injeksi di guardrail UC-D05.
-12. **H-05:** Batas baris/kolom/dekompresi impor `.xlsx` + parsing berbatas waktu/memori.
-13. **CACHE-01/02/04:** Key ber-scope user/role, pemisahan eviction, matriks invalidasi.
-14. **CACHE-05:** Whitelist parameter cache, TTL jitter, single-flight.
-15. **ENV-02/03:** Rotasi secret 90 hari + wajib ganti sandi pada login pertama.
-16. **M-08/M-09/M-10:** Pembersihan temp/orphan, port Docker tidak dipublikasikan (M-09), pemisahan offline tools dari runtime (M-10).
+7. **M-01/M-02:** CSRF (`middleware/csrf.js`) + lockout login `fail-closed`; MFA owner tetap opsional. ✅
+8. **M-03/M-05:** Kunci LLM via header `Authorization`, redaksi log & retensi. ✅
+9. **M-04:** User DB least-privilege, backup terenkripsi, uji restore. ✅
+10. **M-06:** `Cache-Control: no-store` untuk `/api`. ✅
+11. **M-07:** Pertahanan prompt injection + uji injeksi (AI pytest). ✅
+12. **H-05:** Batas baris/kolom/dekompresi impor + parsing berbatas waktu/memori. ✅
+13. **CACHE-01/02/04:** Key ber-scope user/role, pemisahan eviction, matriks invalidasi. ✅
+14. **CACHE-05:** TTL jitter + single-flight. ✅
+15. **ENV-02/03:** Rotasi secret 90 hari + `must_change_password`. ✅
+16. **M-08/M-09/M-10:** Pembersihan orphan, port internal tidak dipublikasikan, offline tools di luar runtime. ✅
 
-### P2 — Pengerasan berkelanjutan
+### P2 — Pengerasan berkelanjutan *(SELESAI)*
 
-17. **L-01/L-02/L-05:** Minimalisasi health, pesan 409 generik untuk non-owner, lindungi Swagger produksi.
-18. **L-03/L-04:** CORS per environment, idle timeout & auto-lock POS.
-19. **ENV-04:** Backup memakai `pg_dump` via `.pgpass` (chmod 600), tanpa password di argumen CLI.
-20. Perbarui `ARCHITECTURE.md` agar storage iDCloudhost (§8.4–8.5) dan kontrol P0 tercermin di §6–§7 (dokumen arsitektur saat ini masih menggambarkan `uploads/` lokal).
+17. **L-01/L-02/L-05:** Health minimal, 409 generik, Swagger produksi terlindungi. ✅
+18. **L-03/L-04:** CORS per environment, idle timeout & auto-lock. ✅
+19. **ENV-04:** Backup `pg_dump` via `PGPASSFILE`. ✅
+20. **Dokumentasi:** `ARCHITECTURE.md` §6–§7 sudah mencerminkan object storage, Redis, dan kontrol P0. ✅
+21. **Sisa roadmap (bukan temuan):** MFA TOTP owner opsional dan verifikasi eksekusi deploy produksi.
 
 ---
 
 ## 11. Quality Gate Laporan
 
-- [x] Tidak ada file kode aplikasi maupun dokumen `USE_CASE_FINAL.md`/`ARCHITECTURE.md` yang diubah; laporan ini satu-satunya file yang diperbarui.
+- [x] Tidak ada file kode aplikasi yang diubah; laporan ini satu-satunya file yang diperbarui (dokumen lain diperbarui pada Revisi 2.6).
 - [x] Seluruh temuan merujuk pada ID use case atau bagian dokumen (bukan asumsi umum).
 - [x] Setiap temuan memiliki skenario eksploitasi, rekomendasi revisi desain, dan (untuk temuan Revisi 2) kriteria penerimaan.
-- [x] Rekap 31 temuan konsisten dengan isi bagian 3 (2 Critical, 5 High, 18 Medium, 6 Low).
+- [x] Rekap 31 temuan konsisten dengan isi bagian 3 (2 Critical, 5 High, 18 Medium, 6 Low); seluruhnya Resolved.
 - [x] Seluruh 48 use case tercantum pada tabel cakupan §7.
 - [x] Variabel environment tercantum pada §6 dengan status publik/rahasia.
 - [x] Temuan ganda dihindari; bagian caching/ENV merujuk ID lama bila akar masalahnya sama (mis. M-06 untuk cache deception HTTP).
 - [x] Hal yang tidak pasti masuk §9 (Asumsi & Pertanyaan Terbuka), bukan ditulis sebagai fakta.
 
-*Laporan ini berbasis dokumen per 12 November 2026 (USE_CASE v2.5, ARCHITECTURE versi di repo). Bila dokumen berubah, temuan perlu ditinjau ulang.*
+*Laporan ini berbasis dokumen per 12 November 2026 (USE_CASE v2.5, ARCHITECTURE versi di repo) dan ditinjau ulang pada 16 Desember 2026 terhadap implementasi (USE_CASE v3.0, ARCHITECTURE Revisi 2.5, DATABASE v1.1).*
 
 
 

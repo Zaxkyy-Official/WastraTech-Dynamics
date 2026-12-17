@@ -25,7 +25,7 @@ function hashParts(parts) {
 // CACHE-01: key data privat selalu membawa userId/role; param hanya whitelist.
 const cacheKeys = {
   productsList({ role, userId, filters = {} } = {}) {
-    const whitelist = ['kategori', 'q', 'page', 'limit', 'sort'];
+    const whitelist = ['kategori', 'q', 'page', 'limit', 'sort', 'stok'];
     const picked = {};
     for (const field of whitelist) {
       if (filters[field] !== undefined && filters[field] !== null && filters[field] !== '') {

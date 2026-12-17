@@ -886,7 +886,7 @@ export interface components {
             /** Format: double */
             nominal: number;
             metode_bayar: string;
-            tanggal_bayar?: (string) | null;
+            tanggal_bayar?: (string | "") | null;
             catatan?: string | null;
         };
         createProductSchema: {
@@ -905,8 +905,7 @@ export interface components {
              * @enum {string}
              */
             data_origin: "ASLI" | "SINTETIS";
-            /** @default /products/sekar-jagad.svg */
-            image_url: string | null;
+            image_url?: string | null;
         };
         createReturnSchema: {
             alasan: string;
@@ -927,7 +926,7 @@ export interface components {
             status_bayar: "lunas" | "dp" | "belum_bayar";
             /** Format: float */
             nominal_dibayar?: number | null;
-            tanggal_bayar?: (string) | null;
+            tanggal_bayar?: (string | "") | null;
             tanggal_jatuh_tempo?: string | ((string) | null);
             /**
              * @default ASLI
@@ -1200,7 +1199,7 @@ export interface components {
             status_bayar?: "lunas" | "dp" | "belum_bayar";
             /** Format: float */
             nominal_dibayar?: number | null;
-            tanggal_bayar?: (string) | null;
+            tanggal_bayar?: (string | "") | null;
             tanggal_jatuh_tempo?: string | ((string) | null);
             /** @default false */
             confirm_below_hpp: boolean;
@@ -1218,7 +1217,7 @@ export interface components {
             status_bayar: "lunas" | "dp" | "belum_bayar";
             /** Format: float */
             nominal_dibayar?: number | null;
-            tanggal_bayar?: (string) | null;
+            tanggal_bayar?: (string | "") | null;
             tanggal_jatuh_tempo?: string | ((string) | null);
         };
         updateUserSchema: {

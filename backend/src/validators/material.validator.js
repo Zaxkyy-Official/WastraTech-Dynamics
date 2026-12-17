@@ -1,4 +1,5 @@
 const Joi = require('joi');
+const { strictDateField } = require('./dateField');
 
 // Cermin whitelist ORDER BY di repositories/material.repo.js (K9).
 const MATERIAL_SORT_FIELDS = ['kode_bahan', 'nama', 'kategori_bahan', 'stok_saat_ini', 'harga_rata_rata_tertimbang', 'created_at', 'updated_at'];
@@ -45,14 +46,14 @@ const updateMaterialSchema = Joi.object({
 const addPriceSchema = Joi.object({
   harga_per_satuan: Joi.number().min(0).required(),
   qty_beli: Joi.number().positive().required(),
-  tanggal: Joi.date().iso().optional(),
+  tanggal: strictDateField().optional(),
   sumber: Joi.string().trim().lowercase().valid('manual', 'ocr', 'seed').default('manual'),
   data_origin: Joi.string().valid('ASLI', 'SINTETIS').default('ASLI'),
 });
 
 const updatePriceSchema = Joi.object({
   material_id: Joi.string().uuid(),
-  tanggal: Joi.date().iso(),
+  tanggal: strictDateField(),
   harga_per_satuan: Joi.number().min(0),
   qty_beli: Joi.number().positive(),
   sumber: Joi.string().trim().lowercase().valid('manual', 'ocr', 'seed'),

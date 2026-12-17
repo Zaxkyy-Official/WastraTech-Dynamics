@@ -2,12 +2,14 @@ import { lazy, Suspense, useCallback, useEffect, type ReactNode } from 'react';
 import {
   BrowserRouter,
   HashRouter,
+  Link,
   Navigate,
   Route,
   Routes,
   useLocation,
   useNavigate,
 } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { KpiSkeletonGrid, TableSkeleton } from '../components/ui/Skeleton';
@@ -85,23 +87,55 @@ function RouterProviderWrapper({ children }: { children: ReactNode }) {
 }
 
 function LoginRouteView() {
-  const navigate = useNavigate();
   const { user, isAuthenticated, isAuthLoading } = useAuth();
 
   if (!isAuthLoading && isAuthenticated && user) {
-    const homePath =
-      user.role === 'cashier' ? `/${ROUTES.POS}` : `/${ROUTES.DASHBOARD}`;
+    const homePath = user.role === 'cashier' ? `/${ROUTES.POS}` : `/${ROUTES.DASHBOARD}`;
     return <Navigate to={homePath} replace />;
   }
 
+  return <LoginPage />;
+}
+
+/**
+ * `/guide` publik: pengguna login melihat panduan di dalam `AppShell`,
+ * pengguna anonim mendapat kanvas bersih + tombol kembali ke `/login`.
+ */
+function GuideRouteView() {
+  const { isAuthenticated, isAuthLoading } = useAuth();
+
+  if (isAuthLoading) return <PageSuspenseFallback />;
+  if (isAuthenticated) {
+    return (
+      <AppShell>
+        <GuidePage />
+      </AppShell>
+    );
+  }
+  return <PublicGuideLayout />;
+}
+
+function PublicGuideLayout() {
   return (
-    <LoginPage
-      onLoginSuccess={(loggedUser) => {
-        const target =
-          loggedUser.role === 'cashier' ? `/${ROUTES.POS}` : `/${ROUTES.DASHBOARD}`;
-        navigate(target);
-      }}
-    />
+    <div className="flex min-h-screen flex-col bg-canvas-50 text-forest-900">
+      <header className="border-b border-soga-600/25 bg-canvas-100/80">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <p className="font-display text-sm font-semibold tracking-wide text-forest-900">
+            AZRYA BATIK <span className="font-normal text-forest-800/70">· Panduan Pengguna</span>
+          </p>
+          <Link
+            to={`/${ROUTES.LOGIN}`}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-soga-600/50 bg-white px-3 py-1.5 text-xs font-semibold text-forest-900 transition-colors hover:bg-canvas-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-soga-700"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Kembali ke Masuk
+          </Link>
+        </div>
+      </header>
+      <main className="flex-1">
+        <GuidePage />
+      </main>
+    </div>
   );
 }
 
@@ -139,11 +173,13 @@ function AzryaRouterShell() {
     <AuthProvider onRequireLoginRedirect={handleRequireLoginRedirect}>
       <Suspense fallback={<PageSuspenseFallback />}>
         <Routes>
+          {/* Route mandiri: tanpa Sidebar/Navbar/Footer workspace. */}
+          <Route path={`/${ROUTES.LOGIN}`} element={<LoginRouteView />} />
+          <Route path={`/${ROUTES.GUIDE}`} element={<GuideRouteView />} />
+
           <Route element={<AppShell />}>
             <Route path="/" element={<Navigate to={defaultPath} replace />} />
             <Route path="/index.html" element={<Navigate to={defaultPath} replace />} />
-            <Route path={`/${ROUTES.LOGIN}`} element={<LoginRouteView />} />
-            <Route path={`/${ROUTES.GUIDE}`} element={<GuidePage />} />
 
             <Route
               element={<ProtectedRoute allowedRoles={ROUTE_ALLOWED_ROLES[ROUTES.POS]} />}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PackageSearch, Plus, RotateCcw } from 'lucide-react';
+import { ImageOff, PackageSearch, Plus, RotateCcw } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader } from '../../components/ui/Card';
@@ -16,6 +16,7 @@ import {
   listProducts,
   type ConflictInfo,
 } from '../../services/masterDataService';
+import { resolveProductImageUrl } from '../../services/posService';
 import type { Product } from '../../types/api';
 import { formatNumber, formatRupiah } from '../../utils/formatters';
 import { ConflictDialog } from './ConflictDialog';
@@ -25,16 +26,31 @@ import { PaginationBar } from './PaginationBar';
 import { emitDataSync } from './dataSync';
 import { usePagedList } from './usePagedList';
 
-const FALLBACK_IMAGE = '/products/sekar-jagad.svg';
-
 function ProductThumb({ product }: { product: Product }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [product.image_url]);
+
+  const resolvedSrc = resolveProductImageUrl(product.image_url);
+  if (!resolvedSrc || failed) {
+    return (
+      <div className="flex aspect-[4/3] w-16 flex-col items-center justify-center gap-0.5 rounded-lg border border-canvas-200 bg-canvas-100 px-1 text-center">
+        <ImageOff className="h-3.5 w-3.5 text-soga-600/80" aria-hidden="true" />
+        <span className="text-[9px] font-medium leading-tight text-forest-800/75">
+          Belum ada foto
+        </span>
+      </div>
+    );
+  }
+
   return (
     <img
-      src={failed || !product.image_url ? FALLBACK_IMAGE : product.image_url}
+      src={resolvedSrc}
       alt={`Foto ${product.nama}`}
       loading="lazy"
-      className="h-12 w-12 rounded-lg border border-soga-400/50 object-cover"
+      className="aspect-[4/3] w-16 rounded-lg border border-soga-400/50 object-cover"
       onError={() => setFailed(true)}
     />
   );

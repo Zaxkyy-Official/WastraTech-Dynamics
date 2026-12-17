@@ -4,6 +4,9 @@ const transactionRepo = require('../repositories/transaction.repo');
 const salesReturnRepo = require('../repositories/salesReturn.repo');
 const transactionPaymentRepo = require('../repositories/transactionPayment.repo');
 const cache = require('./cache.service');
+const { normalizeActor } = require('../utils/actor');
+const { isForeignKeyViolation } = require('../utils/dbErrors');
+const { toWibTodayIso } = require('../utils/dateWib');
 const { AppError } = require('../utils/response');
 
 const DEFAULT_SEGMENTS = ['B2G', 'B2B', 'B2C'];
@@ -18,13 +21,6 @@ async function invalidateProductsListCache() {
   } catch (_) {
     return 0;
   }
-}
-
-// Menerima `{ actorId, ip }` (kontrak baru) atau userId string (pemanggil lama).
-function normalizeActor(ctx) {
-  if (!ctx) return { actorId: null, ip: null };
-  if (typeof ctx === 'string') return { actorId: ctx, ip: null };
-  return { actorId: ctx.actorId || null, ip: ctx.ip || null };
 }
 
 function stockShortageError(shortage) {
@@ -55,14 +51,6 @@ function mergeOptionsWithDefaults(defaults, dbValues = []) {
     result.push(cleaned);
   }
   return result;
-}
-
-function toWibTodayIso() {
-  const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const y = wib.getUTCFullYear();
-  const m = String(wib.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(wib.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 function parseTransactionDateWib(rawTanggal) {
@@ -592,7 +580,29 @@ async function deleteTransaction(id, ctx) {
   if (!existing) {
     throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
   }
-  const { notFound, restored_items } = await transactionRepo.deleteTransactionAtomic(id, actor);
+  // DEF-01: transaksi bereturt tidak boleh dihapus (FK sales_returns ON DELETE RESTRICT).
+  const returnCount = await transactionRepo.countSalesReturns(id);
+  if (returnCount > 0) {
+    throw new AppError(
+      'Transaksi tidak dapat dihapus karena sudah memiliki dokumen retur penjualan.',
+      'CONFLICT',
+      409,
+    );
+  }
+  let deleted;
+  try {
+    deleted = await transactionRepo.deleteTransactionAtomic(id, actor);
+  } catch (err) {
+    if (isForeignKeyViolation(err)) {
+      throw new AppError(
+        'Transaksi tidak dapat dihapus karena sudah memiliki dokumen retur penjualan.',
+        'CONFLICT',
+        409,
+      );
+    }
+    throw err;
+  }
+  const { notFound, restored_items } = deleted;
   if (notFound) {
     throw new AppError('Data transaksi tidak ditemukan.', 'NOT_FOUND', 404);
   }

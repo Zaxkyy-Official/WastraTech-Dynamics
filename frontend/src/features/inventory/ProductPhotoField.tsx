@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
-import { ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ImageOff, ImagePlus, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { describeError } from '../../lib/errors';
 import { apiErrorMessage, uploadProductImage } from '../../services/masterDataService';
+import { resolveProductImageUrl } from '../../services/posService';
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog';
 
-const FALLBACK_IMAGE = '/products/sekar-jagad.svg';
 const MAX_BYTES = 3 * 1024 * 1024;
 const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp';
 
@@ -13,19 +13,32 @@ interface ProductPhotoFieldProps {
   imageUrl: string | null;
   productName: string;
   isDisabled?: boolean;
+  onUploadingChange?: (uploading: boolean) => void;
   onChange: (imageUrl: string | null) => void;
 }
 
 /** Upload/ganti/hapus foto produk (UC-M07/M11, AC-09) dengan batas & pesan §7.5. */
-export function ProductPhotoField({ imageUrl, productName, isDisabled = false, onChange }: ProductPhotoFieldProps) {
+export function ProductPhotoField({
+  imageUrl,
+  productName,
+  isDisabled = false,
+  onUploadingChange,
+  onChange,
+}: ProductPhotoFieldProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [useFallback, setUseFallback] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
-  const previewSrc = useFallback || !imageUrl ? FALLBACK_IMAGE : imageUrl;
+  const resolvedSrc = resolveProductImageUrl(imageUrl);
+  const showImage = Boolean(resolvedSrc) && !useFallback;
   const isBusy = isDisabled || isUploading;
+
+  useEffect(() => {
+    setUseFallback(false);
+    setUploadError('');
+  }, [imageUrl]);
 
   const handleFile = async (file: File | undefined) => {
     if (inputRef.current) inputRef.current.value = '';
@@ -36,6 +49,7 @@ export function ProductPhotoField({ imageUrl, productName, isDisabled = false, o
       return;
     }
     setIsUploading(true);
+    onUploadingChange?.(true);
     try {
       const uploaded = await uploadProductImage(file);
       setUseFallback(false);
@@ -45,6 +59,7 @@ export function ProductPhotoField({ imageUrl, productName, isDisabled = false, o
       setUploadError(apiErrorMessage(error));
     } finally {
       setIsUploading(false);
+      onUploadingChange?.(false);
     }
   };
 
@@ -52,14 +67,21 @@ export function ProductPhotoField({ imageUrl, productName, isDisabled = false, o
     <div className="space-y-2 rounded-xl border border-soga-400/60 bg-canvas-50 p-3">
       <p className="text-sm font-medium text-forest-900">Foto Produk</p>
       <div className="flex items-start gap-3">
-        <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-soga-400/60 bg-white">
-          <img
-            src={previewSrc}
-            alt={`Pratinjau foto ${productName}`}
-            loading="lazy"
-            className="h-full w-full object-cover"
-            onError={() => setUseFallback(true)}
-          />
+        <div className="flex aspect-[4/3] w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-soga-400/60 bg-canvas-100">
+          {showImage && resolvedSrc ? (
+            <img
+              src={resolvedSrc}
+              alt={`Pratinjau foto ${productName}`}
+              loading="lazy"
+              className="h-full w-full object-cover"
+              onError={() => setUseFallback(true)}
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-1 px-2 text-center">
+              <ImageOff className="h-5 w-5 text-soga-600/80" aria-hidden="true" />
+              <span className="text-[11px] font-medium text-forest-800/75">Belum ada foto</span>
+            </div>
+          )}
         </div>
         <div className="min-w-0 space-y-2">
           <p className="text-xs text-forest-800/80">
@@ -95,9 +117,18 @@ export function ProductPhotoField({ imageUrl, productName, isDisabled = false, o
             ) : null}
           </div>
           {uploadError ? (
-            <p role="alert" className="text-xs font-medium text-danger-700">
-              {uploadError}
-            </p>
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-xs font-medium text-danger-700">
+              <p>{uploadError}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => inputRef.current?.click()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Coba Lagi
+              </Button>
+            </div>
           ) : null}
         </div>
       </div>
@@ -107,7 +138,7 @@ export function ProductPhotoField({ imageUrl, productName, isDisabled = false, o
         title="Hapus Foto Produk"
         objectLabel="foto produk"
         objectName={productName || 'ini'}
-        consequence="Katalog POS akan memakai gambar bawaan (SVG). File foto di penyimpanan dihapus setelah produk disimpan."
+        consequence="Kartu katalog akan menampilkan placeholder Belum ada foto. File foto di penyimpanan dihapus setelah produk disimpan."
         confirmLabel="Ya, Hapus Foto"
         onCancel={() => setConfirmRemove(false)}
         onConfirm={() => {

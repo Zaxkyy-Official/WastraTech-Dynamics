@@ -106,11 +106,13 @@ Fakta: **tidak ada** `darkMode` di `tailwind.config.js`, **0** class `dark:` di 
 |---|---|---|---|
 | `/login` | `LoginPage` | publik | ✅ |
 | `/pos` | `PosPage` | owner + cashier | ✅ |
-| `/expenses` | `ExpensesOcrPage` | owner + cashier | ✅ (docs `/expenses/scan`) |
-| `/hpp` | `HppCalculatorPage` | owner | ✅ (docs `/hpp-calculator`) |
+| `/pos/history` | `PosHistoryPage` | owner + cashier | ✅ |
+| `/expenses` | `ExpensesOcrPage` | owner + cashier | ✅ (docs `/expenses`) |
+| `/hpp` | `HppCalculatorPage` | owner | ✅ (docs `/hpp`) |
 | `/dashboard` | `DashboardAiPage` | owner | ✅ |
-| — | — | — | **`/inventory` (Master & Kamus Data) belum ada** |
-| — | — | — | **`/guide` berupa halaman belum ada; saat ini modal `Panduan Pengguna` di `AppShell`** |
+| `/inventory` | `InventoryPage` (tab Bahan/Produk/Riwayat Harga/Kamus Data) | owner + cashier (tulis owner) | ✅ |
+| `/users` | `UsersPage` | owner | ✅ |
+| `/guide` | `GuidePage` (daftar isi, pencarian, accordion) | publik | ✅ |
 
 ### 3.3 Visibilitas UI per Peran
 
@@ -147,7 +149,7 @@ Fakta: **tidak ada** `darkMode` di `tailwind.config.js`, **0** class `dark:` di 
 
 ---
 
-### 4.2 Spesifikasi Tambahan & Penyelarasan `[Tambahan — Belum Ada di FE]`
+### 4.2 Spesifikasi Tambahan & Penyelarasan `[Tambahan — Sudah Ada di FE, v1.1]`
 
 Semua spesifikasi di bawah memakai token dan komponen eksisting (tanpa mengganti palet/font).
 
@@ -197,9 +199,10 @@ Saat kasir mengedit data miliknya > 24 jam atau milik pihak lain: tampilkan `Car
 | Status bayar | `lunas` | `sage` | `[Eksisting]` (`PAYMENT_STATUS_GROUPS`) |
 | Status bayar | `dp` | `warning` | `[Eksisting]` |
 | Status bayar | `belum_bayar` | `danger` | `[Eksisting]` |
-| Status stok | `Aman` | `sage` | `[Tambahan/Penyelarasan]` |
-| Status stok | `Stok Menipis` | `warning` | `[Tambahan]` |
-| Status stok | `Habis` | `danger` | `[Tambahan]` |
+| Status stok | `Aman` | `sage` | `[Eksisting]` (panel stok & kartu forecast bahan) |
+| Status stok | `Stok Menipis` / `Perlu Restock` | `warning` | `[Eksisting]` (`saran beli > 0` atau stok ≤ safety stock) |
+| Status stok | `Habis` | `danger` | `[Eksisting]` |
+| Target omzet | `Estimasi Penjualan` | `info` | `[Eksisting]` (kartu **Rekomendasi beli stok**; tanpa status stok, nilai `formatRupiah`) |
 | HPP | `HPP estimasi` | `warning` | `[Tambahan]` (produk tanpa resep) |
 | OCR | `Perlu dicek` / `< 75%` | `warning` | `[Eksisting]` (`ExpensesOcrPage`) |
 | OCR | `Terbaca jelas` | `sage` | `[Eksisting]` |
@@ -214,17 +217,17 @@ Saat kasir mengedit data miliknya > 24 jam atau milik pihak lain: tampilkan `Car
 
 | State | Tampilan (token eksisting) | Status |
 |---|---|---|
-| Loading | `SkeletonBox`/`KpiSkeletonGrid`/`TableSkeleton` + label proses; tombol `isLoading` | `[Eksisting]` sebagian; label proses belum konsisten |
-| Empty | Kartu `rounded-2xl border-dashed border-soga-600/40 bg-white p-8 text-center`; **CTA belum selalu ada** | `[Penyelarasan]` (tambah CTA) |
-| Error (GET) | Belum ada komponen `ErrorState`; saat ini toast/teks | `[Tambahan]`: `Card` + pesan + `Button outline` **Coba Lagi** |
-| 401 | Redirect `/login` (ProtectedRoute) + toast login; **banner sesi habis belum ada** | `[Penyelarasan]` |
-| 403 | `Card` “Khusus Pemilik” + `Lock` + tombol Kembali (sudah) | `[Eksisting]` |
-| 404 | Toast/banner error dari service; belum ada pola khusus | `[Tambahan]` |
-| 409 | Belum ada modal dependensi | `[Tambahan]`: `Modal` + penjelasan + Tutup |
-| 500 | Toast error umum | `[Tambahan]`: `ErrorState`/toast + Coba Lagi |
-| Offline | `ApiError.isNetworkError` tersedia; tampilan belum khusus | `[Tambahan]`: banner `warning` + Coba Lagi |
-| Double-Submit | `isSubmitting`/`isSaving`/`isAuthLoading` menonaktifkan tombol | `[Eksisting]` |
-| Error Boundary (`UI_CRASH`) | **Tidak ada** (`ErrorBoundary`/`componentDidCatch` = 0) | `[Tambahan]`: layar fallback `Card` + `Button primary` **Muat Ulang** |
+| Loading | `SkeletonBox`/`KpiSkeletonGrid`/`TableSkeleton` + label proses; tombol `isLoading` | `[Eksisting]` |
+| Empty | Kartu `rounded-2xl border-dashed border-soga-600/40 bg-white p-8 text-center` + CTA (mis. **Pilih dari katalog**, **Tambah Bahan**) | `[Eksisting]` |
+| Error (GET) | `ErrorState` (`components/ui/ErrorState.tsx`): pesan + `Button outline` **Coba Lagi** | `[Eksisting]` |
+| 401 | Redirect `/login` + banner sesi berakhir di halaman login | `[Eksisting]` |
+| 403 | `Card` “Khusus Pemilik” + `Lock` + tombol Kembali | `[Eksisting]` |
+| 404 | Toast + refetch daftar (`lib/errors.ts` `NOT_FOUND`) | `[Eksisting]` |
+| 409 | `Modal` konfirmasi dependensi (mis. **Bahan Masih Dipakai Resep HPP**) | `[Eksisting]` |
+| 500 | `ErrorState`/toast + **Coba Lagi** | `[Eksisting]` |
+| Offline | Banner `warning` + **Coba Lagi** (pesan `NETWORK_OFFLINE`) | `[Eksisting]` |
+| Double-Submit | `isSubmitting`/`isSaving`/`isAuthLoading` menonaktifkan tombol + label progres | `[Eksisting]` |
+| Error Boundary (`UI_CRASH`) | `components/ErrorBoundary.tsx`: layar fallback `Card` + `Button primary` **Muat Ulang** | `[Eksisting]` |
 
 ### 5.3 Pemetaan Bentuk Feedback
 
@@ -247,8 +250,8 @@ Saat kasir mengedit data miliknya > 24 jam atau milik pihak lain: tampilkan `Car
 
 ## 6. Spesifikasi Desain per Halaman
 
-### 6.1 Login `[Eksisting — Pertahankan + Tambahan]`
-Grid 2 kolom dalam `rounded-2xl border-soga-600/40 bg-white shadow-elevated`: panel kiri `bg-forest-900 text-canvas-50` (logo, judul Playfair, kotak Hak akses), panel kanan form `Input` email + password (toggle mata), `Button primary w-full`, kotak “Akun demo” `border-dashed`. **Tambahan:** autofokus field email; petunjuk Caps Lock `text-[11px] text-warning-800`; banner sesi berakhir (`warning`) sekali tampil; hapus kotak demo + role switcher di produksi.
+### 6.1 Login `[Eksisting — Halaman Mandiri]`
+Halaman publik `/login` dirender **di luar `AppShell`**: kanvas `min-h-screen flex flex-col bg-canvas-50` + strip motif batik 6px di tepi atas, kartu split-screen `max-w-4xl` di tengah (`flex-1 flex items-center justify-center`), footer mini `py-4` (© + Panduan Pengguna + WhatsApp). Panel kiri `bg-forest-900 text-canvas-50` (logo, judul Playfair, kotak **Hak akses**; di mobile diringkas 1 baris), panel kanan form `Input` email (autofokus) + password (toggle mata, petunjuk Caps Lock `text-[11px]`), `Button primary w-full`, banner 401/429, kotak “Lupa kata sandi?” + tautan **Panduan Pengguna**, dan kotak “Akun demo” `border-dashed` hanya saat `VITE_DEMO_MODE=true`. Komponen: `features/auth/{LoginBrandPanel,LoginFormCard,LoginFooter,BatikOrnamentStrip,useLoginForm}`.
 
 ### 6.2 POS Penjualan `[Eksisting — Pertahankan + Penyelarasan]`
 `PageHeader` + satu `Card` `grid lg:grid-cols-12`: kiri (7) tipe pelanggan (3 tombol `rounded-xl border`), pilih produk `Select`, qty/harga `NumberInput`, item tambahan, catatan; kanan (5) `PosMarginPanel` `bg-canvas-100/70` dengan total, HPP, laba, badge margin. Riwayat di bawah dengan `ScrollspyBar` status bayar. **Penyelarasan:** daftar keranjang eksplisit, empty state + CTA, hapus per baris + Undo, blokir qty > stok, konfirmasi below-HPP, pagination, unsaved guard. `UX-R01` `[PERLU KONFIRMASI]`.
@@ -257,25 +260,26 @@ Grid 2 kolom dalam `rounded-2xl border-soga-600/40 bg-white shadow-elevated`: pa
 Kiri (5) `OcrScannerCard`: area dashed + kamera + input file transparan (`accept="image/*"`), pratinjau `max-h-48`, tips, tautan “Isi manual”. Kanan (7) form draft: toko/tanggal/kategori, tabel item, badge status, total, `Button` simpan. Bawah: riwayat 8 + pratinjau bukti 4. **Tambahan:** `capture="environment"` + **Ambil Foto**; panel progres “x/y baris” + checkbox; simpan terkunci (`UX-R07` `[PERLU KONFIRMASI]`); bukti privat `Badge neutral`; banner `OCR_LOW_CONFIDENCE`/`STORAGE_ERROR`; approve Pemilik.
 
 ### 6.4 Kalkulator HPP `[Eksisting — Pertahankan + Penyelarasan]`
-Kiri (7): `Card` pemilih resep + `Button outline` Hitung Ulang; tiga `Card` bernomor (`1. Bahan baku`, Tenaga kerja, Overhead & margin); kanan (5) `HppSummaryCard` dengan HPP/lembar, harga saran, margin & harga kustom, alert `danger`/`warning`. **Penyelarasan:** accordion buka/tutup, ringkasan `lg:sticky lg:top-24`, peringatan WMA 0, badge `HPP estimasi`.
+Kiri (7): `Card` pemilih resep (`Resep produk`) + `Button outline` **Hitung Ulang Manual**; accordion bernomor (**Bahan & Produksi**, **Biaya Tenaga Kerja & Overhead**, **Alat & Margin**); kanan (5) `HppSummaryCard` sticky dengan HPP/lembar, margin/lembar, harga jual saran, dan alert `danger` **Bahaya: Harga di bawah HPP** / `warning` **Hati-hati: Margin di bawah target** / `sage` **Aman**. Badge **Belum disimpan** tampil saat form kotor.
 
 ### 6.5 Dashboard & AI `[Eksisting — Pertahankan + Tambahan]`
 `PageHeader` + 3 `Select` filter (periode/kategori/segmen), `KpiCardsGrid`, tren, `WeeklyInsightCard`, `RagAssistantCard`, ekspor/unggah CSV. **Tambahan:** chip filter aktif + Reset + persist; panel forecast stok (jika belum ada) dengan `Badge SINTETIS`; **tab Audit Trail (P0)** khusus Pemilik; status layanan minimal (DB/AI/Redis).
 
-### 6.6 Panduan Pengguna `[Penyelarasan — Tidak Sesuai Docs]`
-Saat ini `Modal` dari sidebar (`AppShell`), bukan `/guide`. Rekomendasi: pertahankan modal untuk akses cepat, tambahkan halaman `/guide` dengan `Card` + `PageHeader` yang sama dan tautkan dari Login.
+### 6.6 Panduan Pengguna `[Eksisting — Pertahankan]`
+Halaman publik `/guide` (`GuidePage.tsx`) memakai `Card` + `PageHeader` yang sama: kotak pencarian topik, daftar isi chip, **Mulai cepat**, 8 topik fitur (accordion peran-aware), tabel **Arti label dan warna**, **Tips & peringatan penting**, dan **Kendala umum** (Masalah → Penyebab → Cara mengatasi). Konten terpisah di `features/guide/guideContent.ts` dan `guideReference.ts`. Tautan tersedia dari sidebar (**Halaman Panduan Lengkap**) dan halaman Login.
 
-### 6.7 Master & Kamus Data `[Tambahan — Belum Ada di FE]`
-Belum ada route/komponen. Spesifikasi: `PageHeader` + tab (`Bahan`, `Produk`, `Riwayat Harga`, `Kamus`) memakai `Button` segmented; tabel `Card` + `TableSkeleton`; form `Input`/`Select`; aksi baris `Button ghost size="sm"` Detail/Edit/Hapus (Hapus `danger`, Pemilik saja); empty state + CTA; pagination. Kasir baca-saja dengan `Badge neutral` “Baca saja”.
+### 6.7 Master & Kamus Data `[Eksisting — Pertahankan]`
+`/inventory` (`InventoryPage.tsx`) dengan `PageHeader` + tab segmented (`Bahan`, `Produk`, `Riwayat Harga`, `Kamus Data`), tabel `Card` + `TableSkeleton`, form `Input`/`Select`, dan aksi baris. Kasir baca-saja ditandai `Badge neutral` **Mode baca-saja**; Pemilik mendapat **Tambah Bahan**, **Tambah Produk**, **Catat Harga**, dan aksi Hapus dengan modal konfirmasi.
 
-### 6.8 Fase 2 (`UC-F01`–`UC-F05`) — Catatan Konsistensi
-F01 tabel pengguna + `Modal`; F02 form ganti sandi + indikator kekuatan `h-1.5 rounded-full`; F03 modal retur dengan qty stepper; F04 modal pembayaran bertahap (`NumberInput` + sisa tagihan); F05 kartu notifikasi stok + CTA “Catat Pembelian”. Semua memakai badge status dan konfirmasi destruktif pola §4.2-A.
+### 6.8 Modul F (`UC-F01`–`UC-F06`) — Sudah Rilis, Catatan Konsistensi
+Halaman/section yang ada: **Kelola Pengguna** (`UsersPage`, tabel + `Modal` tambah/reset/hapus), dialog **Ganti Kata Sandi**, `PosDetailModal` dengan **Retur Parsial** & **Tambah Pembayaran**, panel **Notifikasi Stok Menipis** (CTA **Catat Pembelian**), dan tab **Audit Trail** (owner). Semua memakai pola badge, modal destruktif, dan toast yang sama seperti modul lain; tidak ada komponen baru di luar `components/ui/*`.
+F01 tabel pengguna + `Modal` tambah/reset/hapus; F02 dialog ganti sandi + indikator kekuatan `h-1.5 rounded-full`; F03 `PosReturnModal` dengan qty retur; F04 `PosPaymentModal` (`NumberInput` + sisa tagihan); F05 panel notifikasi stok + CTA **Catat Pembelian**; F06 `AuditTrailPanel` + `AuditDetailModal`. Semua memakai badge status dan konfirmasi destruktif pola §4.2-A.
 
 ---
 
 ## 7. Standar Aksesibilitas (WCAG) & Microcopy
 
-1. **Modal:** tambahkan focus trap + `aria-modal`; `Esc` sudah ada; kembalikan fokus ke pemicu setelah tutup (belum ada).
+1. **Modal:** focus trap + `aria-modal` + `Esc` + kembalikan fokus ke pemicu setelah tutup.
 2. **Target sentuh:** minimal `min-h-11`/44 px (tombol, nav, close modal) — sudah diterapkan; ikon dekoratif `aria-hidden`.
 3. **Kontras:** verifikasi pasangan token sebelum rilis: `forest-900` di `canvas-50`, `canvas-50` di `forest-900`, `soga-900` di `canvas-50`, `danger-800` di `danger-50`, `warning-900` di `warning-50`. Jangan memakai `text-forest-800/60` untuk teks penting.
 4. **Form:** setiap `Input` punya `label htmlFor`, `aria-describedby` untuk helper/error, `role="alert"` pada error; fokus otomatis ke field pertama yang salah.
@@ -291,31 +295,31 @@ F01 tabel pengguna + `Modal`; F02 form ganti sandi + indikator kekuatan `h-1.5 r
 | ID | Area / Halaman | Kondisi di Frontend Saat Ini | Kebutuhan di Docs | Status | Rujukan Docs |
 |---|---|---|---|---|---|
 | G-01 | Tema | Tanpa `dark:`/ThemeContext | Light/Dark mode | `[Penyelarasan]` | ARCH §2 |
-| G-02 | Route | 5 route; tanpa `/inventory` & `/guide` | 7 halaman | `[Penyelarasan]` | PRD §4; USE_CASE §8.1 |
-| G-03 | Panduan | Modal di AppShell | Halaman publik `/guide` | `[Penyelarasan]` | USE_CASE UC-A05 |
-| G-04 | Master Data | Belum ada UI | Modul M (bahan/produk/harga/kamus) | `[Tambahan]` | USE_CASE §5; PRD §5 |
-| G-05 | Error Boundary | Tidak ada | State `UI_CRASH` | `[Tambahan]` | USE_CASE §7.1 |
-| G-06 | Error GET | Toast/teks, tanpa Retry | ErrorState + Coba Lagi | `[Tambahan]` | USE_CASE §7.1 |
-| G-07 | 401 banner | Redirect saja | Banner sesi berakhir | `[Penyelarasan]` | USE_CASE UC-A03 |
-| G-08 | 409 | Belum ada modal dependensi | Modal 409 | `[Tambahan]` | USE_CASE §9.2 |
-| G-09 | Pagination | Tidak ada | `page/limit` 50–200 | `[Tambahan]` | API §2.5; PRD §7.2 |
-| G-10 | Undo hapus item | Tidak ada | Toast Undo 5 dtk | `[Tambahan]` | USE_CASE §12 UX-R02 |
-| G-11 | Unsaved guard | Tidak ada | Modal + `beforeunload` | `[Tambahan]` | UX-R04/UX-9 |
-| G-12 | OCR kamera | `accept=image/*`, tanpa `capture` | Tombol Ambil Foto | `[Tambahan]` | UX-R06 |
-| G-13 | OCR progres | Badge per baris; tanpa x/y | Panel progres + gate | `[PERLU KONFIRMASI]` | UX-R07 |
-| G-14 | OCR simpan | Tidak terkunci | Kunci sampai semua dicentang | `[PERLU KONFIRMASI]` | UX-R07 |
-| G-15 | Bukti nota | Pratinjau URL; belum privat | Private bucket + presigned | `[Tambahan]` | UC-E08; SEC H-04 |
-| G-16 | Upload produk | Belum ada UI upload | ≤3 MB, EXIF, thumbnail | `[Tambahan]` | UC-M11; SEC H-04 |
-| G-17 | HPP form | 3 Card statis; ringkasan kanan | Accordion + sticky | `[Penyelarasan]` | UX-R09 |
-| G-18 | HPP estimasi | Tidak ada badge | Penanda HPP estimasi | `[Tambahan]` | USE_CASE §12 |
-| G-19 | Ownership/Approve | Hanya guard route | 24 jam + Approve Pemilik | `[Tambahan]` | USE_CASE §2.1; H-01 |
-| G-20 | Audit trail | Tidak ada | Panel `audit_logs` | `[Tambahan]` | UC-F06; PRD §4 |
-| G-21 | Provenance/Stok | Sebagian badge | ASLI/SINTETIS + status stok | `[Tambahan]` | USE_CASE §9.2 |
-| G-22 | Filter dashboard | Select; tanpa chip/reset | Chip + Reset + persist | `[Tambahan]` | UX-R11 |
-| G-23 | Impor XLSX | CSV upload; tanpa pratinjau/template | Pratinjau + template | `[PERLU KONFIRMASI]` | UX-R12 |
-| G-24 | Demo login | Kredensial demo + role switcher | Login nyata + cookie | `[Penyelarasan]` | UC-A01; SEC C-02 |
-| G-25 | Error 404/500/offline | Toast umum | State spesifik + retry | `[Tambahan]` | USE_CASE §9.2 |
-| G-26 | Status layanan | Tidak tampil | Indikator DB/AI/Redis | `[Tambahan]` | UC-S01 |
+| G-02 | Route | 9 route (Login, Kasir, Riwayat, Nota Belanja, HPP, Laporan, Master & Kamus, Kelola Pengguna, Panduan) | 9 halaman | `[Selesai]` | PRD §4; USE_CASE §8.1 |
+| G-03 | Panduan | Halaman publik `/guide` (pencarian topik, accordion, tabel arti badge, FAQ) | Halaman publik `/guide` | `[Selesai]` | USE_CASE UC-A05 |
+| G-04 | Master Data | `/inventory` dengan tab Bahan/Produk/Riwayat Harga/Kamus Data + upload foto | Modul M (bahan/produk/harga/kamus) | `[Selesai]` | USE_CASE §5; PRD §5 |
+| G-05 | Error Boundary | `components/ErrorBoundary.tsx` | State `UI_CRASH` | `[Selesai]` | USE_CASE §7.1 |
+| G-06 | Error GET | `components/ui/ErrorState.tsx` + Coba Lagi | ErrorState + Coba Lagi | `[Selesai]` | USE_CASE §7.1 |
+| G-07 | 401 banner | Banner sesi berakhir di LoginPage | Banner sesi berakhir | `[Selesai]` | USE_CASE UC-A03 |
+| G-08 | 409 | Modal dependensi (bahan/produk dipakai) | Modal 409 | `[Selesai]` | USE_CASE §9.2 |
+| G-09 | Pagination | `PaginationBar` + `meta.pagination` pada daftar | `page/limit` 50–200 | `[Selesai]` | API §2.5; PRD §7.2 |
+| G-10 | Undo hapus item | Toast **Urungkan** pada hapus item keranjang | Toast Undo 5 dtk | `[Selesai]` | USE_CASE §12 UX-R02 |
+| G-11 | Unsaved guard | Modal **Tinggalkan halaman?** + guard HPP/nota | Modal + `beforeunload` | `[Selesai]` | UX-R04/UX-9 |
+| G-12 | OCR kamera | `capture="environment"` pada input kamera; tombol **Ambil Foto** | Tombol Ambil Foto | `[Selesai]` | UX-R06 |
+| G-13 | OCR progres | Progres verifikasi baris + gate sebelum simpan | Panel progres + gate | `[Selesai]` | UX-R07 |
+| G-14 | OCR simpan | Tombol **Simpan Nota** terkunci sampai semua baris dicentang | Kunci sampai semua dicentang | `[Selesai]` | UX-R07 |
+| G-15 | Bukti nota | `bukti_key` + presigned GET ≤ 5 mnt | Private bucket + presigned | `[Selesai]` | UC-E08; SEC H-04 |
+| G-16 | Upload produk | Form + foto ≤3 MB, EXIF dihapus, thumbnail WEBP | ≤3 MB, EXIF, thumbnail | `[Selesai]` | UC-M11; SEC H-04 |
+| G-17 | HPP form | Accordion 3 bagian + ringkasan sticky | Accordion + sticky | `[Selesai]` | UX-R09 |
+| G-18 | HPP estimasi | `Badge warning` **HPP estimasi** di katalog & POS | Penanda HPP estimasi | `[Selesai]` | USE_CASE §12 |
+| G-19 | Ownership/Approve | `middleware/ownership.js` + label **Perlu approve Pemilik** | 24 jam + Approve Pemilik | `[Selesai]` | USE_CASE §2.1; H-01 |
+| G-20 | Audit trail | Tab **Audit Trail** (owner) dengan filter + detail before/after | Panel `audit_logs` | `[Selesai]` | UC-F06; PRD §4 |
+| G-21 | Provenance/Stok | Pilihan ASLI/SINTETIS saat impor; badge status stok di panel & inventori | ASLI/SINTETIS + status stok | `[Selesai]` | USE_CASE §9.2 |
+| G-22 | Filter dashboard | `PeriodFilterControl` + Kategori/Segmen + **Reset Filter** | Chip + Reset + persist | `[Selesai]` | UX-R11 |
+| G-23 | Impor XLSX | Modal **Impor Data Transaksi** + **Unduh Template** + validasi baris | Pratinjau + template | `[Selesai]` | UX-R12 |
+| G-24 | Demo login | Login nyata + cookie; tombol demo hanya bila `VITE_DEMO_MODE=true` | Login nyata + cookie | `[Selesai]` | UC-A01; SEC C-02 |
+| G-25 | Error 404/500/offline | `ErrorState` + toast + **Coba Lagi** | State spesifik + retry | `[Selesai]` | USE_CASE §9.2 |
+| G-26 | Status layanan | `/health/ai` + `/health/streamlit` (owner) | Indikator DB/AI/Redis | `[Sebagian]` — DB/Redis belum ditampilkan terpisah | UC-S01 |
 
 ---
 

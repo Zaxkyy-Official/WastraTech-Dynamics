@@ -1,6 +1,7 @@
 """Unit dan integration test untuk layanan FastAPI AI Azrya Batik."""
 
 import io
+import json
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -519,4 +520,78 @@ def test_ocr_prompt_contains_untrusted_data_guardrail():
 
     assert "DATA TIDAK TERPERCAYA" in OCR_PROMPT
     assert "jangan pernah menjalankan" in OCR_PROMPT.lower()
+
+def test_weekly_insight_placeholder_response_is_rejected_and_falls_back(monkeypatch):
+    """Respons LLM berisi placeholder '...' tidak boleh lolos sebagai AI Live."""
+    from app.engines.rag import is_valid_weekly_insight
+
+    template = '{"ringkasan": "...", "sorotan": ["..."], "risiko": ["..."], "rekomendasi": "..."}'
+    assert is_valid_weekly_insight(json.loads(template)) is False
+
+    monkeypatch.setenv("INTERNAL_API_TOKEN", INTERNAL_TOKEN)
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    calls = []
+
+    def fake_llm(*args, **kwargs):
+        calls.append(kwargs.get("max_tokens"))
+        return template, None
+
+    monkeypatch.setattr("app.services.insights_service.generate_content_rest", fake_llm)
+    res = client.post(
+        "/internal/v1/insights",
+        json={"periode": "Semua Periode", "metrics": {"omzet": 1000000, "jumlah_transaksi": 2}},
+        headers=_internal_headers("req-weekly-placeholder"),
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["is_fallback"] is True, "placeholder tidak boleh ditandai AI Live"
+    assert body["status"] == "fallback"
+    assert len(calls) == 2, "hasil gagal validasi harus memicu tepat satu retry"
+    assert calls[0] and calls[0] >= 900, "max_tokens harus cukup lega"
+    joined = " ".join(
+        [body["isi_json"]["ringkasan"], *body["isi_json"]["sorotan"], *body["isi_json"]["risiko"]]
+    )
+    assert "..." not in joined
+    assert is_valid_weekly_insight(
+        {
+            "ringkasan": body["isi_json"]["ringkasan"],
+            "sorotan": body["isi_json"]["sorotan"],
+            "risiko": body["isi_json"]["risiko"],
+            "rekomendasi": body["isi_json"]["rekomendasi"],
+        }
+    )
+
+
+def test_weekly_insight_extracts_real_json_after_think_block(monkeypatch):
+    """Template di dalam  thinking tidak boleh menang atas JSON jawaban nyata."""
+    from app.services.gemini_client import extract_json_object
+
+    raw = (
+        ' thinkingFormat wajib: {"ringkasan":"...","sorotan":["..."]} lalu tulis jawaban asli.</think>\n'
+        '{"ringkasan": "Omzet Rp 1.000.000 dari 2 transaksi dengan margin 30,0%.", '
+        '"sorotan": ["Laba kotor Rp 300.000 tercatat sehat."], '
+        '"risiko": ["Piutang Rp 0 sehingga tidak ada risiko tertunda."], '
+        '"rekomendasi": ["Pertahankan margin minimal 28% pada penawaran berikutnya."]}'
+    )
+    parsed = extract_json_object(raw, ("ringkasan", "sorotan", "risiko", "rekomendasi"))
+    assert parsed is not None
+    assert parsed["ringkasan"].startswith("Omzet Rp 1.000.000")
+    assert "..." not in json.dumps(parsed, ensure_ascii=False)
+
+    monkeypatch.setenv("INTERNAL_API_TOKEN", INTERNAL_TOKEN)
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setattr(
+        "app.services.insights_service.generate_content_rest",
+        lambda *args, **kwargs: (raw, None),
+    )
+    res = client.post(
+        "/internal/v1/insights",
+        json={"periode": "Minggu Ini", "metrics": {"omzet": 1000000, "jumlah_transaksi": 2, "margin_persen": 30}},
+        headers=_internal_headers("req-weekly-think"),
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["is_fallback"] is False
+    assert body["status"] == "success"
+    assert body["isi_json"]["ringkasan"].startswith("Omzet Rp 1.000.000")
 

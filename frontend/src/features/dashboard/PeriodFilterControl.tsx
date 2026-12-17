@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CalendarRange, Info, X } from 'lucide-react';
+import { CalendarRange, Info } from 'lucide-react';
 import { Input, Select } from '../../components/ui/Input';
 import {
   getPeriodOptionGroups,
@@ -158,45 +158,5 @@ export function PeriodContextualPanel({
         </p>
       ) : null}
     </div>
-  );
-}
-
-interface ActivePeriodChipProps {
-  preset: PeriodPresetKey;
-  resolved: ResolvedPeriodRange;
-  onClear: () => void;
-}
-
-export function ActivePeriodChip({ preset, resolved, onClear }: ActivePeriodChipProps) {
-  if (preset === 'all') {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-soga-400/50 bg-canvas-50 px-3 py-1.5 text-xs font-medium text-forest-800">
-        <CalendarRange className="h-3.5 w-3.5 text-soga-700" aria-hidden="true" />
-        <span className="tabular-nums">Periode: Semua Periode ({resolved.range_label})</span>
-      </span>
-    );
-  }
-
-  const label =
-    preset === 'this_month' ||
-    preset === 'last_month' ||
-    preset === 'this_quarter' ||
-    preset === 'this_year'
-      ? `Periode: ${resolved.chip_label.split(' (')[0]} (${resolved.range_label})`
-      : `Periode: ${resolved.chip_label} (${resolved.range_label})`;
-
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-soga-600/45 bg-canvas-50 pl-3 pr-1 text-xs font-semibold text-forest-900">
-      <CalendarRange className="h-3.5 w-3.5 shrink-0 text-soga-700" aria-hidden="true" />
-      <span className="py-1.5 tabular-nums">{label}</span>
-      <button
-        type="button"
-        onClick={onClear}
-        aria-label={`Hapus filter ${label}`}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-forest-800/80 transition-colors hover:bg-canvas-100 hover:text-danger-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-soga-700"
-      >
-        <X className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-    </span>
   );
 }

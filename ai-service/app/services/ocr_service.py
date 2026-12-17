@@ -8,7 +8,6 @@ fallback adalah milik Node.js Core (ARCHITECTURE §9.4).
 
 import base64
 import io
-import json
 import re
 import shutil
 from datetime import date
@@ -28,7 +27,7 @@ from app.engines.ocr import (
     empty_result as _empty_result,
     preprocess_receipt_image,
 )
-from app.services.gemini_client import generate_content_rest, sanitize_ai_text
+from app.services.gemini_client import extract_json_object, generate_content_rest, sanitize_ai_text
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -74,11 +73,7 @@ def _try_gemini_vision(
     )
     if not raw_text:
         return None, error_code
-    try:
-        clean_raw = re.sub(r"^```json\s*|\s*```$", "", raw_text.strip(), flags=re.IGNORECASE).strip()
-        parsed = json.loads(clean_raw)
-    except ValueError:
-        return None, "AI_INVALID_JSON"
+    parsed = extract_json_object(raw_text, ("items",))
     if not isinstance(parsed, dict) or not isinstance(parsed.get("items"), list) or not parsed["items"]:
         return None, "AI_INVALID_JSON"
     return parsed, None
@@ -141,7 +136,7 @@ def extract_receipt_ocr(image_bytes: bytes, content_type: str) -> Dict[str, Any]
         if not isinstance(raw_item, dict):
             continue
         nama = sanitize_ai_text(str(raw_item.get("nama_bahan") or "")).strip()
-        if not nama:
+        if not re.sub(r"[^0-9A-Za-z]", "", nama):
             continue
         item_conf = round(_as_number(raw_item.get("confidence"), 0.0, 0.0, 100.0), 1)
         satuan = str(raw_item.get("satuan") or "pcs").strip().lower()

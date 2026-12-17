@@ -1,4 +1,5 @@
 const { sendError, AppError } = require('../utils/response');
+const { isForeignKeyViolation, isUniqueViolation } = require('../utils/dbErrors');
 
 function notFoundHandler(req, res) {
   return sendError(
@@ -41,20 +42,15 @@ function errorHandler(err, req, res, _next) {
     return sendError(res, 'Format body permintaan bukan JSON yang valid.', 'VALIDATION_ERROR', 400);
   }
 
-  if (err && (err.code === '23505' || err.errno === 1062 || err.code === 'ER_DUP_ENTRY')) {
+  if (isUniqueViolation(err)) {
     return sendError(res, 'Data sudah ada. Gunakan data yang belum terdaftar.', 'CONFLICT', 409);
   }
 
-  if (
-    err
-    && (err.code === '23503'
-      || err.errno === 1451
-      || err.code === 'ER_ROW_IS_REFERENCED_2'
-      || err.code === 'ER_NO_REFERENCED_ROW_2')
-  ) {
+  // DEF-01: PostgreSQL memakai 23001 (restrict_violation) untuk FK ON DELETE RESTRICT.
+  if (isForeignKeyViolation(err)) {
     return sendError(
       res,
-      'Data masih terhubung dengan transaksi POS atau resep HPP aktif sehingga tidak dapat dihapus langsung.',
+      'Data masih terhubung dengan data lain sehingga tidak dapat dihapus langsung.',
       'CONFLICT',
       409,
     );

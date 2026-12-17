@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Calculator,
@@ -36,7 +36,12 @@ const MOBILE_BAR_ITEMS: ReadonlyArray<{
 
 const LOGOUT_MESSAGE = 'Anda sudah keluar dari Azrya Batik.';
 
-export function AppShell() {
+interface AppShellProps {
+  /** Konten eksplisit (mis. `/guide` untuk pengguna login); default memakai `<Outlet />`. */
+  children?: ReactNode;
+}
+
+export function AppShell({ children }: AppShellProps = {}) {
   const location = useLocation();
   const routerNavigate = useNavigate();
   const { user, role, isAuthenticated, mustChangePassword, logout, lockSession, switchDemoRole } =
@@ -168,7 +173,7 @@ export function AppShell() {
         />
 
         <main className={cn('flex-1', visibleMobileItems.length > 0 ? 'pb-20 lg:pb-8' : 'pb-8')}>
-          <Outlet />
+          {children ?? <Outlet />}
         </main>
 
         <Footer className={visibleMobileItems.length > 0 ? 'mb-16 lg:mb-0' : ''} />
